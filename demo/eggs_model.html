@@ -1,0 +1,312 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Four priors over p</title>
+<style>
+  body { margin: 0; font: 14px/1.4 ui-monospace, Menlo, monospace; background: #fff; color: #222;
+         display: flex; flex-direction: column; align-items: center; padding: 32px 16px; }
+  #grid { display: grid; grid-template-columns: 1fr 1fr; gap: 28px 32px; width: 100%; max-width: 1240px; }
+  @media (max-width: 900px) { #grid { grid-template-columns: 1fr; } }
+  .panel { min-width: 0; }
+  .panel header { display: flex; gap: 12px; align-items: baseline; margin-bottom: 4px; }
+  .panel header small { color: #888; }
+  .panel .pval { margin-left: auto; }
+  canvas { display: block; width: 100%; height: 240px; }
+  #obs { margin: 28px 0 12px; min-height: 26px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-width: 760px; }
+  #obs span { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 4px; color: #bbb; cursor: pointer; }
+  #obs span.seen { color: #222; }
+  #obs span.cur { background: #222; color: #fff; }
+  #ctl, #btns { display: flex; gap: 12px; align-items: center; }
+  #btns { gap: 6px; margin-top: 20px; flex-wrap: wrap; justify-content: center; }
+  button { font: inherit; border: 1px solid #ccc; background: none; border-radius: 4px; padding: 4px 12px; cursor: pointer; }
+  #btns button { width: 36px; padding: 6px 0; }
+  button:disabled { opacity: .3; cursor: default; }
+  #top { display: flex; gap: 24px; margin-bottom: 24px; flex-wrap: wrap; justify-content: center; }
+  .seg { display: flex; gap: 6px; }
+  .seg button.on { background: #222; color: #fff; border-color: #222; }
+  #tip { position: fixed; pointer-events: none; background: #222; color: #fff; padding: 2px 6px; border-radius: 4px; white-space: pre; }
+  .horizon { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; margin-top: 10px; text-align: center; font-size: 12px; }
+  .horizon div { padding: 4px 0; border-top: 1px solid #ccc; }
+  .horizon small { display: block; color: #888; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div id="top">
+  <div id="tabs" class="seg">
+    <button data-tab="p" class="on">p</button>
+    <button data-tab="x">x</button>
+  </div>
+  <div id="pmode" class="seg" hidden>
+    <button data-mode="map">map</button>
+    <button data-mode="mean">mean</button>
+    <button data-mode="sample">sample</button>
+    <button data-mode="predictive" class="on">predictive</button>
+  </div>
+</div>
+<div id="grid"></div>
+<div id="tip" hidden></div>
+<div id="obs"></div>
+<div id="ctl">
+  <button id="prev">←</button>
+  <span id="step"></span>
+  <button id="next">→</button>
+  <button id="reset">↺</button>
+</div>
+<div id="btns"><span style="margin-right: 6px">Add observations:</span></div>
+<script>
+const n = 9;
+const hypotheses = Array.from({ length: 101 }, (_, i) => i / 100);
+let observation = [];
+
+const choose = (n, k) => { let r = 1; for (let i = 1; i <= k; i++) r = r * (n - k + i) / i; return r; };
+const binomPmf = (k, p) => choose(n, k) * Math.pow(p, k) * Math.pow(1 - p, n - k);
+
+const normalize = a => { const s = a.reduce((x, y) => x + y, 0); return a.map(v => v / s); };
+const gaussian = (mu, sigma) => normalize(hypotheses.map(p => Math.exp(-((p - mu) ** 2) / (2 * sigma ** 2))));
+
+// the four priors from my_world_v3.py
+const panels = [
+  { name: 'uniform', desc: 'flat', prior: normalize(hypotheses.map(() => 1)) },
+  { name: 'gaussian', desc: 'N(0.5, 0.1)', prior: gaussian(0.5, 0.1) },
+  { name: 'low', desc: 'N(0.2, 0.1)', prior: gaussian(0.2, 0.1) },
+  { name: 'high', desc: 'N(0.8, 0.1)', prior: gaussian(0.8, 0.1) },
+];
+
+const grid = document.getElementById('grid');
+const tip = document.getElementById('tip');
+for (const P of panels) {
+  const el = document.createElement('section');
+  el.className = 'panel';
+  el.innerHTML = `<header><b>${P.name}</b><small>${P.desc}</small><span class="pval"></span></header>
+    <canvas></canvas><div class="horizon" hidden></div>`;
+  grid.appendChild(el);
+  P.canvas = el.querySelector('canvas');
+  P.ctx = P.canvas.getContext('2d');
+  P.pvalEl = el.querySelector('.pval');
+  P.horizonEl = el.querySelector('.horizon');
+  P.mouse = null; // hover position over this panel's canvas
+  P.bars = null;  // geometry of the bars last drawn, for hover lookup
+  P.canvas.addEventListener('mousemove', e => { P.mouse = { offsetX: e.offsetX, clientX: e.clientX, clientY: e.clientY }; draw(P); });
+  P.canvas.addEventListener('mouseleave', () => { P.mouse = null; tip.hidden = true; draw(P); });
+}
+
+// P.posteriors[t] = posterior after t observations (t = 0 is the prior)
+function recompute() {
+  for (const P of panels) {
+    P.posteriors = [P.prior];
+    for (const x of observation) {
+      const prev = P.posteriors[P.posteriors.length - 1];
+      const post = prev.map((v, i) => v * binomPmf(x - 1, hypotheses[i]));
+      const s = post.reduce((a, b) => a + b, 0);
+      P.posteriors.push(post.map(v => v / s));
+    }
+  }
+}
+
+let t = 0;
+const obsEl = document.getElementById('obs');
+
+// adding an observation discards any after the current step
+function observe(x) {
+  observation = observation.slice(0, t).concat(x);
+  t = observation.length;
+  recompute();
+  render();
+}
+
+for (let x = 1; x <= 10; x++) {
+  const b = document.createElement('button');
+  b.textContent = x;
+  b.onclick = () => observe(x);
+  document.getElementById('btns').appendChild(b);
+}
+
+let tab = 'p';
+let pMode = 'predictive';
+// P.pX = p used for the binomial on the x tab; null for the posterior predictive
+
+function updatePX(P) {
+  const post = P.posteriors[t];
+  if (pMode === 'map') P.pX = hypotheses[post.indexOf(Math.max(...post))];
+  else if (pMode === 'mean') P.pX = post.reduce((s, v, i) => s + v * hypotheses[i], 0);
+  else if (pMode === 'sample') P.pX = samplePosterior(post);
+  else P.pX = null;
+  P.pvalEl.textContent = tab !== 'x' || P.pX === null ? '' : `p = ${P.pX.toFixed(4)}`;
+  updateHorizon(P);
+}
+
+// P(X = k+1 | D) = sum_i P(X = k+1 | p_i) P(p_i | D)
+const predictive = (P, k) => P.posteriors[t].reduce((s, v, i) => s + v * binomPmf(k, hypotheses[i]), 0);
+
+// distribution over rewards 1..10 currently shown on the x tab; xPmf(P)[k] = P(X = k+1)
+const xPmf = P => Array.from({ length: n + 1 }, (_, k) => P.pX === null ? predictive(P, k) : binomPmf(k, P.pX));
+
+// Bellman backward induction for a 10-draw sequence under reward distribution q:
+//   V[1] = E[X]                    (last draw is forced accept)
+//   V[h] = E[max(X, V[h-1])]       (accept x iff x >= V[h-1], the EV of continuing)
+// With h draws left, the acceptance threshold is V[h-1].
+const DRAWS = 10;
+function continuationValues(q) {
+  const V = [0, q.reduce((s, v, k) => s + v * (k + 1), 0)];
+  for (let h = 2; h <= DRAWS; h++) V[h] = q.reduce((s, v, k) => s + v * Math.max(k + 1, V[h - 1]), 0);
+  return V;
+}
+
+function updateHorizon(P) {
+  const V = continuationValues(xPmf(P));
+  P.horizonEl.replaceChildren(...Array.from({ length: DRAWS }, (_, i) => {
+    const h = DRAWS - i, d = document.createElement('div');
+    d.innerHTML = `<small>h=${h}</small>${h === 1 ? 'forced' : V[h - 1].toFixed(2)}`;
+    return d;
+  }));
+}
+
+function samplePosterior(post) {
+  let u = Math.random(), i = 0;
+  while (i < post.length - 1 && (u -= post[i]) > 0) i++;
+  return hypotheses[i];
+}
+
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
+  tab = b.dataset.tab;
+  document.querySelectorAll('#tabs button').forEach(o => o.classList.toggle('on', o === b));
+  document.getElementById('pmode').hidden = tab !== 'x';
+  for (const P of panels) P.horizonEl.hidden = tab !== 'x';
+  render();
+});
+// clicking "sample" again draws a fresh p for every panel
+document.querySelectorAll('#pmode button').forEach(b => b.onclick = () => {
+  pMode = b.dataset.mode;
+  document.querySelectorAll('#pmode button').forEach(o => o.classList.toggle('on', o === b));
+  render();
+});
+
+// shade the hovered column and update the tooltip; called after P.bars is set
+function highlight(P, pad, h) {
+  const { ctx, bars, mouse } = P;
+  const i = mouse && Math.floor((mouse.offsetX - bars.x0) / bars.bw);
+  if (mouse === null || i < 0 || i >= bars.values.length) {
+    if (mouse !== null) tip.hidden = true;
+    return;
+  }
+  ctx.fillStyle = 'rgba(51,102,221,0.12)';
+  ctx.fillRect(bars.x0 + i * bars.bw, pad.t, bars.bw, h);
+  tip.textContent = `${P.name}  ${bars.label(i)}  ${bars.values[i].toPrecision(3)}`;
+  tip.style.left = mouse.clientX + 12 + 'px';
+  tip.style.top = mouse.clientY - 28 + 'px';
+  tip.hidden = false;
+}
+
+function draw(P) {
+  const { canvas, ctx } = P;
+  const dpr = window.devicePixelRatio || 1;
+  const W = canvas.clientWidth, H = canvas.clientHeight;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+
+  const pad = { l: 48, r: 12, t: 16, b: 28 };
+  const w = W - pad.l - pad.r, h = H - pad.t - pad.b;
+  if (tab === 'x') drawX(P, pad, w, h);
+  else drawP(P, pad, w, h);
+}
+
+function drawX(P, pad, w, h) {
+  const { ctx } = P;
+  const pmf = xPmf(P);
+  const ymax = Math.max(...pmf) * 1.1;
+  const bw = w / pmf.length;
+  const X = k => pad.l + k * bw;
+  const Y = v => pad.t + h - (v / ymax) * h;
+
+  P.bars = { x0: pad.l, bw, values: pmf, label: k => `x = ${k + 1}` };
+  highlight(P, pad, h);
+  ctx.fillStyle = pMode === 'map' ? '#d33' : '#222';
+  pmf.forEach((v, k) => ctx.fillRect(X(k) + bw * .1, Y(v), bw * .8, pad.t + h - Y(v)));
+
+  ctx.strokeStyle = '#ccc';
+  ctx.beginPath(); ctx.moveTo(pad.l, pad.t + h + .5); ctx.lineTo(pad.l + w, pad.t + h + .5); ctx.stroke();
+
+  ctx.fillStyle = '#888';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  pmf.forEach((_, k) => ctx.fillText(k + 1, X(k) + bw / 2, pad.t + h + 6));
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  ctx.fillText(Math.max(...pmf).toFixed(3), pad.l - 6, Y(Math.max(...pmf)));
+  ctx.fillText('0', pad.l - 6, pad.t + h);
+}
+
+function drawP(P, pad, w, h) {
+  const { ctx } = P;
+  const post = P.posteriors[t];
+  const ymax = Math.max(...post) * 1.1;
+  const bw = w / hypotheses.length;
+  const X = i => pad.l + i * bw;
+  const Y = v => pad.t + h - (v / ymax) * h;
+
+  if (t > 0) {
+    ctx.fillStyle = 'rgba(0,0,0,0.08)';
+    P.posteriors[t - 1].forEach((v, i) => ctx.fillRect(X(i), Y(Math.min(v, ymax)), bw - 1, pad.t + h - Y(Math.min(v, ymax))));
+  }
+
+  P.bars = { x0: pad.l, bw, values: post, label: i => `p = ${hypotheses[i].toFixed(2)}` };
+  highlight(P, pad, h);
+  const map = post.indexOf(Math.max(...post));
+  post.forEach((v, i) => {
+    ctx.fillStyle = i === map ? '#d33' : '#222';
+    ctx.fillRect(X(i), Y(v), Math.max(bw - 1, 1), pad.t + h - Y(v));
+  });
+
+  ctx.strokeStyle = '#ccc';
+  ctx.beginPath(); ctx.moveTo(pad.l, pad.t + h + .5); ctx.lineTo(pad.l + w, pad.t + h + .5); ctx.stroke();
+
+  ctx.fillStyle = '#888';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (const p of [0, 0.25, 0.5, 0.75, 1]) ctx.fillText(p, X(p * 100) + bw / 2, pad.t + h + 6);
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  ctx.fillText(Math.max(...post).toFixed(3), pad.l - 6, Y(Math.max(...post)));
+  ctx.fillText('0', pad.l - 6, pad.t + h);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillStyle = '#d33';
+  ctx.fillText(hypotheses[map].toFixed(2), X(map) + bw / 2, Y(post[map]) - 4);
+}
+
+const drawAll = () => panels.forEach(draw);
+
+function render() {
+  panels.forEach(updatePX);
+  obsEl.replaceChildren(...observation.map((x, i) => {
+    const s = document.createElement('span');
+    s.textContent = x;
+    s.className = i < t ? (i === t - 1 ? 'seen cur' : 'seen') : '';
+    s.onclick = () => { t = i + 1; render(); };
+    return s;
+  }));
+  document.getElementById('step').textContent = `${t}/${observation.length}`;
+  document.getElementById('prev').disabled = t === 0;
+  document.getElementById('next').disabled = t === observation.length;
+  drawAll();
+}
+
+const go = d => { t = Math.max(0, Math.min(observation.length, t + d)); render(); };
+document.getElementById('prev').onclick = () => go(-1);
+document.getElementById('next').onclick = () => go(1);
+document.getElementById('reset').onclick = () => { observation = []; t = 0; recompute(); render(); };
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowLeft') go(-1);
+  else if (e.key === 'ArrowRight') go(1);
+  else if (/^[0-9]$/.test(e.key)) observe(e.key === '0' ? 10 : +e.key);
+  else if (e.key === 'Backspace' && t > 0) {
+    observation.splice(t - 1, 1);
+    t--;
+    recompute();
+    render();
+  }
+});
+window.addEventListener('resize', drawAll);
+recompute();
+render();
+</script>
+</body>
+</html>
