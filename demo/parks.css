@@ -1,0 +1,159 @@
+/* Places (see parks.js). body[data-scene] is the place on screen (practice, meadow or blossom) and body[data-mode] is
+   practice or park. Each place sets the colours of its eggs, chests and gate; a .look-* element (a gate seen from outside,
+   the badge) carries its own park's colours wherever it is shown. */
+body[data-scene=practice],.look-practice{
+  --game-bg:#ece7fb;
+  --egg-shell:url(#ww-egg-practice);--egg-shade:url(#ww-egg-shade-practice);--egg-edge:#6aa6dc;--egg-stitch:7 5;--egg-dot:#fff;
+  --egg-band-a:#ffb8c9;--egg-band-a-hi:#ffe1e9;--egg-band-b:#fff0a6;--egg-band-b-hi:#fffbe0;
+  --chest-wood:url(#ww-wood-practice);--chest-lid:url(#ww-wood-lid-practice);--chest-edge:#5e93c6;
+}
+body[data-scene=meadow],.look-meadow{
+  --game-bg:#cfe8f2;
+  --egg-shell:url(#ww-egg);--egg-shade:url(#ww-egg-shade);--egg-edge:#e09b4f;--egg-stitch:none;--egg-dot:#fffaf0;
+  --egg-band-a:#8fd6c2;--egg-band-a-hi:#c5f0e2;--egg-band-b:#b48ad8;--egg-band-b-hi:#d9c0f0;
+  --chest-wood:url(#ww-wood);--chest-lid:url(#ww-wood-lid);--chest-edge:#7c5337;
+  --park-accent:#7cc46e;--park-accent-dark:#5ea657;
+  --gate-stone-light:#fbf4e6;--gate-stone:#ecdcbd;--gate-stone-dark:#cdb48a;--gate-leaf:#8fd07e;--gate-leaf-dark:#62b057;--gate-flower:#fff;--gate-door:#86cdb0;--gate-door-dark:#5ea98a;--gate-metal:#5d4a3a;--gate-sky:#8fcbec;--gate-inside:#dff2f3;--gate-hill:#a9da8c;--gate-hill-dark:#8bc970;--gate-path:#ecd5a6;
+  --jr-hill-a:#d3ecb9;--jr-hill-b:#bfe3a2;--jr-bush:#9fd08a;
+}
+body[data-scene=blossom],.look-blossom{
+  --game-bg:#fde8de;
+  --egg-shell:url(#ww-egg-blossom);--egg-shade:url(#ww-egg-shade-blossom);--egg-edge:#d0607f;--egg-stitch:none;--egg-dot:#fff;
+  --egg-band-a:#ffd66e;--egg-band-a-hi:#fff1b8;--egg-band-b:#57c3bd;--egg-band-b-hi:#a6e6e1;
+  --chest-wood:url(#ww-wood-blossom);--chest-lid:url(#ww-wood-lid-blossom);--chest-edge:#8b4352;
+  --park-accent:#f08bab;--park-accent-dark:#d96f90;
+  --gate-stone-light:#fff6f1;--gate-stone:#f3ddd2;--gate-stone-dark:#d9b3a3;--gate-leaf:#f7a6bf;--gate-leaf-dark:#e57c9d;--gate-flower:#fff;--gate-door:#f2a7bb;--gate-door-dark:#d27d97;--gate-metal:#6b4652;--gate-sky:#ffc8bb;--gate-inside:#fff0e6;--gate-hill:#cfe5a4;--gate-hill-dark:#b4d78e;--gate-path:#f5e3d0;
+  --jr-hill-a:#f8d9dc;--jr-hill-b:#f2c2ca;--jr-bush:#f3a9bd;
+}
+body,.game-card{transition:background-color 1.1s ease}
+
+/* Scenery: the whole background of each park (scenery.js, scenery.css). The Practice Garden is just its lilac play mat. */
+.game-card{isolation:isolate}
+body[data-scene=meadow] .scn-meadow,body[data-scene=blossom] .scn-blossom{opacity:1}
+
+/* Practice looks like a play mat: a soft dotted lilac background inside a stitched border. Nothing here counts, so there is no scoreboard. */
+.game-card::after{content:'';position:absolute;inset:7px;border:3px dashed #c3b5ef;border-radius:18px;pointer-events:none;opacity:0;transition:opacity .8s;z-index:-1}
+body[data-mode=practice] .game-card::after{opacity:1}
+body[data-mode=practice] .game-card{background-image:radial-gradient(circle,#ddd4f7 1.7px,transparent 2.2px);background-size:26px 26px}
+
+/* The badge at the top: "Practice" with a toy egg, or the park's tree and one dot per round in that park. */
+#round-status{display:flex;justify-content:center;min-width:0}
+.mode-badge{display:inline-flex;align-items:center;gap:9px;height:40px;padding:0 16px 0 7px;border-radius:999px;font-size:15px;font-weight:900;letter-spacing:.02em;white-space:nowrap;animation:badge-in .55s cubic-bezier(.2,1.6,.4,1) both}
+.mode-badge .mb-icon{display:grid;place-items:center;width:30px;height:30px;font-style:normal}
+.mode-badge .mb-icon svg{width:100%;height:100%;display:block}
+.mode-badge.is-practice{background:#fff;color:#6b55bd;border:2.5px dashed #b6a4ef;box-shadow:0 3px 0 #d6ccf6}
+.mode-badge.is-practice .mb-icon svg{width:24px;height:26px}
+.mode-badge.is-park{background:#fffdf7;border:2.5px solid var(--park-accent);box-shadow:0 3px 0 var(--park-accent-dark);padding-right:15px}
+.mb-dots{display:flex;align-items:center;gap:7px}
+.mb-dot{display:block;width:13px;height:13px;border-radius:50%;background:#ebe7dd;box-shadow:inset 0 1.5px 0 #0000000f;transition:background .4s}
+.mb-dot.is-done{background:var(--park-accent);box-shadow:inset 0 -2px 0 var(--park-accent-dark)}
+.mb-dot.is-now{background:#fff;box-shadow:0 0 0 3px var(--park-accent);animation:dot-now 1.6s ease-in-out infinite}
+@keyframes dot-now{50%{transform:scale(1.2)}}
+@keyframes badge-in{from{opacity:0;transform:translateY(-10px) scale(.8)}}
+@media(max-width:600px){.mode-badge{height:34px;font-size:13px;gap:6px;padding:0 12px 0 5px}.mode-badge .mb-icon{width:24px;height:24px}.mb-dots{gap:5px}.mb-dot{width:10px;height:10px}}
+
+/* The scoreboard arrives with the first park: it drops in from above and glows. */
+.score-board.score-enter{animation:score-enter 1s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes score-enter{0%{opacity:0;transform:translateY(-70px) scale(.4)}55%{opacity:1;transform:translateY(6px) scale(1.18)}75%{transform:scale(.95);box-shadow:0 3px 0 #e2b85a,0 0 0 10px #ffe49b66}100%{transform:none;box-shadow:0 3px 0 #e2b85a,0 0 0 0 #ffe49b00}}
+
+/* A park gate (see gate() in parks.js), drawn in a 340 × 330 box: everything below is placed in % of that box. */
+.gate-scene{width:100%;height:100%;min-height:240px;display:flex;align-items:center;justify-content:center}
+.gs-stage{position:relative;width:min(420px,74%,52vh);aspect-ratio:340/330}
+.gs-stage.arrive{animation:stage-in .8s cubic-bezier(.2,1.3,.4,1) both}
+@keyframes stage-in{from{opacity:0;transform:translateY(40px) scale(.85)}}
+.park-gate{position:absolute;inset:0;perspective:900px}
+.park-gate>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.pg-back{z-index:0}
+.pg-frame{z-index:4;pointer-events:none;filter:drop-shadow(0 4px 0 #00000014)}
+.pg-egg{position:absolute;left:50%;top:61%;width:24%;z-index:2;transform:translateX(-50%) scale(.8);transform-origin:50% 100%;opacity:0;transition:opacity .5s .3s,transform .7s .3s cubic-bezier(.2,1.6,.4,1)}
+.pg-egg svg{display:block;width:100%;height:auto;overflow:visible;filter:drop-shadow(0 4px 3px #2c4a2f40)}
+.park-gate.open .pg-egg{opacity:1;transform:translateX(-50%)}
+.park-gate.hop .pg-egg{animation:pg-hop 1s cubic-bezier(.3,.7,.4,1) .05s}
+@keyframes pg-hop{30%{translate:0 -24%;rotate:-7deg}55%{translate:0 0;scale:1.1 .88}75%{scale:.95 1.06}}
+.pg-door{position:absolute;top:12.12%;height:78.79%;width:26.47%;z-index:3;transition:transform 1.15s cubic-bezier(.35,.7,.25,1),opacity .4s .7s;filter:drop-shadow(0 3px 0 #00000018)}
+.pg-door svg{display:block;width:100%;height:100%}
+.pg-door.left{left:23.53%;transform-origin:0 50%}
+.pg-door.right{left:50%;transform-origin:100% 50%}
+/* The doors swing back behind the pillars and fade there, so their tops never poke out past the arch. */
+.park-gate.open .pg-door.left{transform:rotateY(-104deg);opacity:0}
+.park-gate.open .pg-door.right{transform:rotateY(104deg);opacity:0}
+.pg-emblem{position:absolute;left:50%;top:24.6%;width:14%;aspect-ratio:1;transform:translate(-50%,-50%);z-index:5}
+.pg-emblem svg{display:block;width:100%;height:100%}
+.pg-sign{transform-box:fill-box;transform-origin:50% 0;animation:sign-swing 3.6s ease-in-out infinite}
+@keyframes sign-swing{50%{rotate:1.6deg}}
+/* The padlock where the doors meet: it jiggles, its shackle springs up, and it drops away. */
+.pg-lock{position:absolute;left:50%;top:53%;width:11.5%;z-index:5;transform:translate(-50%,-50%);filter:drop-shadow(0 3px 2px #00000030)}
+.pg-lock svg{display:block;width:100%;height:auto;overflow:visible}
+.pg-lock .pl-shackle{transition:transform .25s cubic-bezier(.2,1.8,.4,1)}
+.pg-lock.jiggle{animation:lock-jiggle .5s ease-in-out}
+@keyframes lock-jiggle{20%{rotate:-14deg}40%{rotate:12deg}60%{rotate:-9deg}80%{rotate:6deg}}
+.park-gate.unlocked .pl-shackle{transform:translateY(-7px)}
+.park-gate.unlocked .pg-lock{animation:lock-drop .75s cubic-bezier(.5,0,.75,.4) .18s forwards}
+@keyframes lock-drop{to{transform:translate(-50%,160%) rotate(28deg);opacity:0}}
+.tw-gate.from .pg-lock{display:none}
+/* "Practice done!": a gold rosette drops onto the gate with a shine across it, then flies into the badge. */
+.gs-medal{position:absolute;left:50%;top:46%;width:34%;z-index:7;opacity:0;transform:translate(-50%,-50%) scale(.2);filter:drop-shadow(0 10px 12px #6b55bd40)}
+.gs-medal svg{position:relative;display:block;width:100%;height:auto}
+.gs-medal.in{animation:medal-in .75s cubic-bezier(.2,1.5,.4,1) forwards}
+.gs-medal.away{animation:medal-away .55s cubic-bezier(.5,0,.75,0) forwards}
+.gs-shine{translate:0 0}
+.gs-medal.shine .gs-shine{animation:medal-shine 1.1s ease-in-out .15s 2}
+@keyframes medal-shine{to{translate:200px 0}}
+.gs-tails{transform-box:fill-box;transform-origin:50% 0;animation:tails 2.4s ease-in-out infinite}
+@keyframes tails{50%{rotate:2deg}}
+@keyframes medal-in{0%{opacity:0;transform:translate(-50%,-260%) scale(.6) rotate(-30deg)}55%{opacity:1;transform:translate(-50%,-44%) scale(1.06,.94) rotate(4deg)}75%{transform:translate(-50%,-53%) scale(.97,1.04)}100%{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+@keyframes medal-away{from{opacity:1;transform:translate(-50%,-50%) scale(1)}to{opacity:0;transform:translate(-50%,-160%) scale(.5) rotate(20deg)}}
+
+/* Park 1 → park 2: the whole game pans sideways from one park to the other (sizes are set in px by playTravel). */
+.travel-world{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.tw-strip{position:absolute;left:0;top:0;height:100%;will-change:transform}
+.tw-sky{position:absolute;inset:0}
+/* The sky fades from one park's to the other's, with a light haze towards the horizon. */
+.tw-skyfade{position:absolute;inset:0;background:linear-gradient(#fff0 25%,#ffffff8c 72%)}
+.tw-farset{position:absolute;inset:0;will-change:transform}
+.tw-far,.tw-mid,.tw-near{position:absolute;left:0;bottom:0;width:100%;display:block}
+.tw-sp{position:absolute;display:block;width:auto;overflow:visible}
+.tw-path{position:absolute;left:0;top:0;height:100%;overflow:visible}
+.tw-dirt{stroke:#dcc095;opacity:.95}.tw-dirt-hi{stroke:#f0dcb6}
+.tw-cloud{position:absolute;top:calc(7% + var(--k)*9%);left:calc(8% + var(--k)*31%);width:clamp(110px,18%,220px);z-index:1;animation:cloud-drift calc(50s + var(--k)*13s) ease-in-out infinite alternate}
+.tw-cloud .cloud{display:block;width:100%;height:auto}
+.travel-world .park-gate.tw-gate{inset:auto;aspect-ratio:340/330;z-index:2}
+.tw-pip{position:absolute;z-index:5;transform:translate(-50%,-100%);transform-origin:50% 100%}
+.tw-pip .pip{display:block;width:100%;height:auto;overflow:visible}
+body[data-phase=travel] .scenery{opacity:0}
+
+/* The Play button that starts each park: gold, and it breathes (same size as every other button). */
+.game-controls .actions .button.play-action.unlocked{animation:unlock .5s cubic-bezier(.2,1.6,.4,1) both,breathe 1.8s ease-in-out .6s infinite}
+@keyframes breathe{50%{transform:scale(1.05)}}
+
+@media(prefers-reduced-motion:reduce){.mode-badge,.score-board.score-enter,.pg-sign,.gs-tails,.tw-cloud,.game-controls .actions .button.play-action.unlocked{animation:none}.pg-door,.pg-egg,.scn,body,.game-card{transition:none}}
+.mode-badge.settled{animation:none}
+
+/* Studio: the three worlds (each its own colour), the 3×3 condition grid and the rounds per park. */
+[data-world=good]{--world:#4f9d69;--world-soft:#e3f3e8}
+[data-world=neutral]{--world:#d39a2e;--world-soft:#fbf1dc}
+[data-world=bad]{--world:#cf5d5d;--world-soft:#fbe5e3}
+.binom-grid{margin-top:4px}
+.world-cards{display:grid;gap:9px;margin-top:12px}
+.world-card{background:#fafbf6;border:1px solid #e5eadc;border-left:4px solid var(--world);border-radius:11px;padding:10px 12px 9px}
+.wc-head{display:flex;align-items:center;gap:8px;font-size:12px}
+.wc-chip{width:10px;height:10px;border-radius:50%;background:var(--world)}
+.wc-p{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:#73816e;font-style:italic}
+.wc-p input{width:64px;font-size:13px;font-weight:800;font-style:normal;padding:5px 7px!important;text-align:right}
+.wc-slider{width:100%;margin:8px 0 0;accent-color:var(--world)}
+.world-card .mini-chart{height:54px;padding:6px 0 14px;margin:2px 0 6px;gap:3px}
+.world-card .bar{background:var(--world);opacity:.75}
+.world-card .distribution-stat{margin:4px 0 0}
+.condition-grid{display:grid;grid-template-columns:auto repeat(3,1fr);gap:5px;align-items:center}
+.cg-col,.cg-row{font-size:10px;font-weight:800;color:#7d8b78;text-align:center}
+.cg-row{text-align:right;padding-right:4px}
+.condition-grid label{position:relative;cursor:pointer}
+.condition-grid input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.condition-grid label>span{display:flex;align-items:center;justify-content:center;gap:4px;height:34px;border-radius:9px;background:#f0f2e9;border:2px solid transparent;transition:background .15s,border-color .15s}
+.condition-grid label:hover>span{background:#e8ece0}
+.condition-grid input:checked+span{background:#fffefa;border-color:var(--green);box-shadow:0 2px 6px #314b2818}
+.condition-grid input:focus-visible+span{outline:2px solid #71a48b;outline-offset:2px}
+.wc-dot{display:block;width:11px;height:11px;border-radius:50%;background:var(--world)}
+.cg-arrow{font-style:normal;font-size:10px;color:#9aa595}
+.design-settings .condition-note{margin-top:10px}
+.park-rounds{margin-top:12px}

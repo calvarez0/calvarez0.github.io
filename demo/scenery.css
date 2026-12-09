@@ -1,0 +1,25 @@
+/* The parks' scenery (scenery.js): the whole game behind the play. Every piece is placed and sized in container units of the
+   scene, so it scales with the game and is never cropped (trees are sized by the smaller of the height and the width). */
+.scenery{position:absolute;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+.scn{position:absolute;inset:0;opacity:0;transition:opacity 1.1s ease;container-type:size;overflow:hidden}
+.scn .sk{position:absolute;inset:0}
+/* A soft sun: a warm disc with a gentle glow (no rays). */
+.scn .sun{position:absolute;left:10%;top:9%;width:min(11cqh,10cqw);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 42% 38%,#fffef4 0,#fff3bd 40%,#ffe079 78%,#ffd560 100%);box-shadow:0 0 0 min(1.8cqh,1.6cqw) #fff5c63d,0 0 min(9cqh,8cqw) min(2cqh,2cqw) #fff0b24d}
+.scn-blossom .sun{background:radial-gradient(circle at 42% 38%,#fffef7 0,#fff0d8 42%,#ffd9ab 80%,#ffca92 100%);box-shadow:0 0 0 min(1.8cqh,1.6cqw) #fff0dc3d,0 0 min(9cqh,8cqw) min(2cqh,2cqw) #ffe4c44d}
+.cloud-wrap{position:absolute;width:calc(min(24cqh,22cqw)*var(--s));animation:cloud-drift calc(70s + var(--k)*17s) ease-in-out calc(var(--k)*-9s) infinite alternate}
+.cloud-wrap .cloud,.tw-cloud .cloud{display:block;width:100%;height:auto;overflow:visible;filter:drop-shadow(0 6px 8px #4d7a9a1c)}
+@keyframes cloud-drift{to{transform:translateX(min(9cqw,80px))}}
+.hills{position:absolute;left:0;bottom:0;width:100%;display:block}
+.sp{position:absolute;display:block;width:auto;overflow:visible}
+/* On tall, narrow screens the bench, lamp and pond would crowd the eggs: leave them out. */
+@container (max-aspect-ratio:4/5){.sp-wide{display:none}}
+/* Life in the parks: two birds cross the meadow's sky now and then; blossom petals drift down in the grove. */
+.bird-wrap{position:absolute;top:calc(15% + var(--k)*6%);left:0;width:min(3.2cqh,4cqw);animation:bird-fly calc(28s + var(--k)*9s) linear calc(var(--k)*-13s) infinite}
+.bird-wrap .bird{display:block;width:100%;height:auto;transform-origin:50% 40%;animation:flap .42s ease-in-out infinite alternate}
+@keyframes bird-fly{from{transform:translate(-10cqw,0)}50%{transform:translate(50cqw,-2.5cqh)}to{transform:translate(110cqw,1cqh)}}
+@keyframes flap{to{transform:scaleY(.4)}}
+.petal-wrap{position:absolute;top:-4%;width:min(1.9cqh,2.8cqw);animation:petal-fall calc(15s + var(--k)*2.3s) linear calc(var(--k)*-3.1s) infinite}
+.petal-wrap .petal{display:block;width:100%;height:auto;animation:petal-sway 2.6s ease-in-out infinite alternate}
+@keyframes petal-fall{to{transform:translate(-14cqw,112cqh) rotate(320deg)}}
+@keyframes petal-sway{to{transform:translateX(12px) rotate(40deg)}}
+@media(prefers-reduced-motion:reduce){.cloud-wrap,.bird-wrap,.bird-wrap .bird,.petal-wrap,.petal-wrap .petal{animation:none}.bird-wrap,.petal-wrap{display:none}}

@@ -1,0 +1,190 @@
+/* How the game plays for children who can't read yet: no words on screen, a clear "you are here" in the row of eggs,
+   baskets for rounds, and full Pass / Keep moments. */
+
+/* No reading. Titles and Pip's lines stay in the page for screen readers (and the studio shows them), but nothing is written
+   on the child's screen. Pip stays as the guide; while he talks, sound waves come from his mouth. */
+.scene-copy .speech,.scene-copy h2,.scene-copy p{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.game-scroll>.scene.onboarding-scene>.scene-copy::after{display:none}
+.game-scroll>.scene:not(.onboarding-scene)>.scene-copy{padding-top:6px}
+.guide-avatar{position:relative}
+.guide-avatar::after{content:'';position:absolute;left:86%;top:30%;width:42%;aspect-ratio:1;opacity:0;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg fill='none' stroke='%23ffffff' stroke-width='7' stroke-linecap='round'%3E%3Cpath d='M8 14q4 6 0 12'/%3E%3Cpath d='M17 9q8 11 0 22'/%3E%3Cpath d='M26 4q12 16 0 32'/%3E%3C/g%3E%3Cg fill='none' stroke='%23e08aa6' stroke-width='3.6' stroke-linecap='round'%3E%3Cpath d='M8 14q4 6 0 12'/%3E%3Cpath d='M17 9q8 11 0 22'/%3E%3Cpath d='M26 4q12 16 0 32'/%3E%3C/g%3E%3C/svg%3E") no-repeat left center/contain;transition:opacity .25s}
+.pip-talking .guide-avatar::after{opacity:1;animation:talk-waves .7s ease-in-out infinite}
+@keyframes talk-waves{50%{transform:translateX(4px) scale(1.08)}}
+
+/* The row of eggs. A dotted line runs through them, a finish flag stands after the last one, and a big gold arrow under the egg
+   being played hops from egg to egg. The current egg is bigger and glows; passed eggs shrink back and fade; eggs that can't
+   be opened any more (after a keep) grey out and get a padlock, one after another. */
+.sequence-list{position:relative;padding-right:30px;max-width:calc(var(--sequence-columns)*68px + 30px)}
+.sequence-list:not(.long-sequence)::before{content:'';position:absolute;left:30px;right:34px;top:41px;border-top:4px dotted #ffffffcc;z-index:-1}
+.sequence-token{transition:transform .35s cubic-bezier(.2,1.4,.4,1),opacity .4s,filter .4s}
+.sequence-token.is-current{transform:scale(1.2);z-index:2;background:radial-gradient(circle at 50% 40%,#fffbe6,#ffe8a6);border-color:#f2b53c;box-shadow:0 0 0 4px #ffd65a55,0 0 22px #ffcd4a99}
+.sequence-token.is-current>svg{animation:current-egg 1.8s ease-in-out infinite}
+@keyframes current-egg{50%{transform:translateY(-3px) rotate(-3deg)}}
+.sequence-token.is-current:after{display:none}
+.sequence-token.is-open:not(.is-current):not(.is-kept){opacity:.42;filter:grayscale(.65);transform:scale(.86)}
+.sequence-token.marker-landing{animation:token-land .45s cubic-bezier(.2,1.6,.4,1) .3s}
+@keyframes token-land{40%{transform:scale(1.34,1.08)}70%{transform:scale(1.14,1.26)}}
+.seq-marker{position:absolute;width:36px;height:31px;margin-left:-18px;margin-top:3px;z-index:6;pointer-events:none;transition:left .5s cubic-bezier(.35,.7,.3,1),top .5s cubic-bezier(.35,.7,.3,1);filter:drop-shadow(0 3px 2px #0000002e)}
+.seq-marker svg{display:block;width:100%;height:100%;animation:marker-bob 1.1s ease-in-out infinite}
+.seq-marker.hopping svg{animation:marker-hop .5s cubic-bezier(.3,.6,.4,1)}
+@keyframes marker-bob{50%{transform:translateY(-6px)}}
+@keyframes marker-hop{45%{transform:translateY(-24px) scale(1.12)}80%{transform:translateY(2px) scale(1.18,.84)}}
+.seq-flag{position:absolute;left:100%;bottom:4px;width:21px;height:31px;margin-left:5px;pointer-events:none}
+.seq-flag svg{display:block;width:100%;height:100%;overflow:visible}
+.flag-cloth{transform-box:fill-box;transform-origin:0 50%}
+.sequence-token.is-last.is-current .seq-flag{filter:drop-shadow(0 0 6px #ffd65a)}
+.sequence-token.is-last.is-current .flag-cloth{animation:flag-wave .5s ease-in-out infinite alternate}
+@keyframes flag-wave{to{transform:skewY(-8deg) scaleX(.86)}}
+.sequence-token.is-last.is-current{box-shadow:0 0 0 4px #ffd65a,0 0 30px #ffb70399}
+.sequence-token.is-unreached{opacity:.32;filter:grayscale(1);animation:go-grey .55s ease-out calc(.45s + var(--k)*.17s) both}
+@keyframes go-grey{from{opacity:1;filter:none}35%{rotate:-9deg}65%{rotate:7deg;opacity:.7}to{opacity:.32;filter:grayscale(1)}}
+.seq-lock{position:absolute;right:-5px;bottom:-2px;width:23px;z-index:3;filter:drop-shadow(0 2px 0 #fff) drop-shadow(0 0 1px #fff);animation:lock-in .45s cubic-bezier(.2,1.7,.4,1) calc(.5s + var(--k)*.17s) both}
+.seq-lock svg{display:block;width:100%;height:auto}
+@keyframes lock-in{from{opacity:0;transform:translateY(-14px) scale(.3)}}
+.sequence-token.is-kept{transform:scale(1.12);box-shadow:0 0 0 3px #ffd65a,0 0 18px #ffcd4a88}
+.sequence-check{animation:check-pop .5s cubic-bezier(.2,1.7,.4,1) .2s both}
+@keyframes check-pop{from{opacity:0;transform:scale(.2) rotate(-40deg)}}
+.long-sequence .sequence-token.is-current{transform:scale(1.12)}
+@media(max-width:600px){.sequence-list{padding-right:26px}.seq-marker{width:30px;height:26px;margin-left:-15px}.seq-flag{width:17px;height:26px;margin-left:3px}.sequence-list:not(.long-sequence)::before{top:37px}}
+
+/* Effects (fx.js). */
+.fx-ring{position:absolute;border:8px solid;border-radius:50%;z-index:12;pointer-events:none;transform:translate(-50%,-50%)}
+.fx-ghost-star{position:absolute;z-index:15;pointer-events:none}
+.fx-ghost-star svg{display:block;width:100%;height:100%}
+.reveal-area{isolation:isolate}
+
+/* Pass and Keep buttons once one has been chosen: the chosen one stays bright and pressed, the other steps back. */
+.game-controls .actions .button.spent:disabled{opacity:.35;filter:saturate(.4);box-shadow:none}
+.game-controls .actions .button.spent.chosen:disabled{opacity:1;filter:none;transform:translateY(3px) scale(.97)}
+
+/* The practice basket: kept practice stars drop into it (practice points don't count, so there's no scoreboard). */
+.practice-basket{position:absolute;left:calc(50% + clamp(110px,16vw,210px));bottom:10%;display:block;width:clamp(120px,15vw,180px);animation:basket-in .6s cubic-bezier(.2,1.4,.4,1) .25s both}
+@keyframes basket-in{from{opacity:0;transform:translateY(40px) scale(.6)}}
+
+/* Rounds are baskets: one per round in this park, in the badge at the top. */
+.mb-baskets{display:flex;align-items:flex-end;gap:4px}
+.mb-basket{display:block;width:31px;height:28px;font-style:normal;transition:opacity .4s,filter .4s}
+.mb-basket svg{display:block;width:100%;height:100%;overflow:visible}
+.mb-basket.is-later{opacity:.33;filter:grayscale(.6)}
+.mb-basket.is-now{filter:drop-shadow(0 0 4px #ffd65a) drop-shadow(0 0 2px #ffd65a);animation:basket-bob 1.6s ease-in-out infinite}
+@keyframes basket-bob{50%{transform:translateY(-3px) rotate(-4deg)}}
+.mb-basket.is-fresh svg{animation:basket-fill .8s cubic-bezier(.2,1.6,.4,1) .2s both}
+@keyframes basket-fill{0%{transform:scale(1)}30%{transform:scale(1.45,.8)}60%{transform:scale(.9,1.2)}100%{transform:scale(1)}}
+.mode-badge.many .mb-basket{width:20px;height:18px}
+.mode-badge.many .mb-baskets{gap:2px}
+@media(max-width:600px){.mb-basket{width:24px;height:22px}.mb-baskets{gap:2px}}
+/* The start of each round: the park's baskets, big, in the middle of the screen. */
+.round-card{position:absolute;left:50%;top:50%;z-index:25;display:flex;align-items:center;gap:clamp(10px,2vw,20px);padding:clamp(12px,2vw,20px) clamp(16px,3vw,30px);border-radius:30px;background:#fffdf7;border:3px solid var(--park-accent);box-shadow:0 6px 0 var(--park-accent-dark),0 24px 50px #00000026;pointer-events:none;transform:translate(-50%,-50%)}
+.rc-emblem{display:block;width:clamp(40px,6vw,62px);font-style:normal}
+.rc-emblem svg{display:block;width:100%;height:auto}
+.rc-baskets{display:flex;align-items:flex-end;gap:clamp(4px,1.2vw,12px)}
+.round-card .mb-basket{width:clamp(36px,6.5vw,72px);height:auto;aspect-ratio:64/58}
+.round-card .mb-basket.is-now.call{animation:basket-call .9s cubic-bezier(.2,1.6,.4,1) 2}
+@keyframes basket-call{0%{transform:none}30%{transform:translateY(-22%) scale(1.25) rotate(-6deg)}60%{transform:scale(1.1,.92)}100%{transform:none}}
+.object-button.await-round{visibility:hidden}
+
+@media(prefers-reduced-motion:reduce){.pip-talking .guide-avatar::after,.sequence-token.is-current>svg,.seq-marker svg,.sequence-token.is-last.is-current .flag-cloth,.sequence-token.is-unreached,.seq-lock,.sequence-check,.mb-basket.is-now,.mb-basket.is-fresh svg,.practice-basket{animation:none}.seq-marker{transition:none}}
+.child-sees{margin:6px 0 0;font-size:11px;color:#7d8b78}.child-sees b{color:var(--ink)}
+
+/* Pip's path in the game (one stone per point): the carrot sign at the right edge while the carrot is still off-screen. */
+.jr-ahead{position:absolute;right:1.5%;top:38%;display:flex;align-items:center;gap:2px;padding:5px 12px 5px 6px;border-radius:999px;background:#fffdf6ee;border:2.5px solid #f3c48a;box-shadow:0 3px 0 #e8b06a;animation:ahead-bob 1.5s ease-in-out infinite;pointer-events:none}
+.jr-ahead[hidden]{display:none}
+.jr-ahead svg{display:block;width:clamp(22px,3.4vw,36px);height:auto}
+.jr-ahead b{font-size:clamp(16px,2.4vw,24px);font-weight:900;color:#d0702a}
+@keyframes ahead-bob{50%{transform:translateX(5px)}}
+.journey-stone.fifth{stroke-width:3}
+
+/* Pip's path fades out at its edges instead of ending in a hard box. */
+.journey.trail .journey-art{-webkit-mask:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);mask:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent)}
+/* The very last practice egg: the gold "keep" badge is a drawn check (the ✓ glyph renders oddly in some fonts). */
+.practice-object.must-keep::after{content:''!important;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M11 21l6 6 12-14' fill='none' stroke='%23ffffff' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/62% no-repeat,linear-gradient(180deg,#ffe592,#f2b136)!important}
+
+/* Keep and Pass effects (fx.js): warm light, a thin halo, twinkles, and stars sinking back into their shell. */
+.fx-bloom{position:absolute;border-radius:50%;pointer-events:none;transform:translate(-50%,-50%);background:radial-gradient(closest-side,#fff6c8 0,#ffe48acc 35%,#ffe48a55 60%,#ffe48a00 100%)}
+.fx-twinkle{position:absolute;z-index:14;pointer-events:none;background:#fff8d0;clip-path:polygon(50% 0,61% 39%,100% 50%,61% 61%,50% 100%,39% 61%,0 50%,39% 39%);filter:drop-shadow(0 0 4px #ffd65a)}
+
+/* The practice Easter basket: kept practice stars land inside it, between its back and its front. */
+.easter-basket{position:relative;display:block;width:100%}
+.eb-art{display:block;width:100%;height:auto;overflow:visible;transform-origin:50% 100%;filter:drop-shadow(0 8px 6px #00000024)}
+.eb-bow{transform-box:fill-box;transform-origin:50% 90%;animation:bow-sway 2.6s ease-in-out infinite}
+@keyframes bow-sway{50%{rotate:6deg}}
+.eb-count{position:absolute;left:50%;bottom:-6%;transform:translateX(-50%);min-width:42px;padding:3px 11px;border-radius:999px;background:linear-gradient(#fff7da,#ffe49b);border:2px solid #efcf7a;box-shadow:0 2px 0 #e2b85a;font-size:20px;font-weight:900;color:#8a5a14;text-align:center}
+@media(max-width:600px){.practice-basket{left:auto;right:3%;bottom:22%;width:96px}.eb-count{font-size:16px;min-width:34px}}
+
+/* A new round: the screen dims softly around the basket card, and the gold arrow hops to this round's basket. */
+.round-dim{position:absolute;inset:0;z-index:24;pointer-events:none;opacity:0;background:radial-gradient(ellipse at 50% 50%,#ffffff1a 25%,#1f3a2c40 100%)}
+.round-card{padding-bottom:clamp(30px,4.6vw,46px)!important;background:linear-gradient(#fffef9,#fff7e8)!important;box-shadow:0 6px 0 var(--park-accent-dark),0 30px 60px #00000030,inset 0 2px 0 #fff!important}
+.rc-baskets{position:relative}
+.round-card .mb-basket{width:clamp(40px,7vw,78px)!important;aspect-ratio:120/106!important}
+.rc-arrow{position:absolute;top:calc(100% + 2px);width:clamp(26px,3.6vw,38px);transform:translateX(-50%);transition:left .48s cubic-bezier(.35,.7,.3,1);filter:drop-shadow(0 3px 2px #0000002e)}
+.rc-arrow svg{display:block;width:100%;height:auto;animation:marker-bob 1.1s ease-in-out infinite}
+.rc-arrow.hopping svg{animation:marker-hop .48s cubic-bezier(.3,.6,.4,1)}
+.round-card .mb-basket.is-now{filter:drop-shadow(0 0 8px #ffd65a)}
+.mb-basket{aspect-ratio:120/106;height:auto!important}
+
+/* A park opening: its own petals or leaves drift down. */
+.park-drift{position:absolute;z-index:35;pointer-events:none}
+.park-drift svg{display:block;width:100%;height:100%}
+
+/* What's inside the eggs: eggs open one at a time in the middle exactly as in the game, and each opened prize then shrinks
+   onto its numbered stepping stone in a row of ten (1 to 10) along the bottom. */
+.ri-stage{position:absolute;left:0;right:0;top:0;bottom:34%;display:flex;align-items:center;justify-content:center}
+.ri-stage .object-button{position:relative;width:auto!important;height:min(92%,250px)!important;aspect-ratio:260/275}
+.ri-stage .object-button .object-art{width:100%;height:100%}
+.ri-ask{position:absolute;left:50%;top:-6%;font-style:normal;font-size:min(9cqh,64px);font-weight:900;line-height:1;color:#fff;text-shadow:0 .4cqh 0 #c98a22,0 0 1.5cqh #ffd65a;transform:translateX(-50%);animation:ri-ask 1.4s ease-in-out infinite}
+@keyframes ri-ask{50%{transform:translate(-50%,-14%) scale(1.08)}}
+.ri-stage .points-prize{transform-origin:50% 50%}
+@container (max-height:460px){.ri-stage .points-prize{zoom:.78}}
+@container (max-height:340px){.ri-stage .points-prize{zoom:.6}}
+.ri-track{position:absolute;left:50%;bottom:1%;transform:translateX(-50%);display:flex;align-items:flex-end;width:min(97%,940px);gap:min(1cqw,10px);--st:min(9.4cqw,94px,15cqh)}
+.ri-stone{position:relative;flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:calc(var(--st)*.08);opacity:0;transform:translateY(12px) scale(.6);transition:opacity .3s,transform .4s cubic-bezier(.2,1.6,.4,1)}
+.ri-stone.shown{opacity:1;transform:none}
+.ri-spot{display:flex;align-items:flex-end;justify-content:center;width:100%;height:calc(var(--st)*1.35)}
+.ri-stone b{position:relative;z-index:1;display:grid;place-items:center;width:calc(var(--st)*.62);aspect-ratio:1;border-radius:50%;background:#fffdf3;border:2px solid #efd59a;color:#a77a2e;font-size:calc(var(--st)*.32);font-weight:900;line-height:1;transition:background .3s,color .3s,box-shadow .3s,transform .3s cubic-bezier(.2,1.6,.4,1)}
+/* Each number sits on a flat stepping stone. */
+.ri-stone::after{content:'';position:absolute;left:4%;right:4%;bottom:calc(var(--st)*-.1);height:calc(var(--st)*.32);border-radius:50%;background:linear-gradient(#e7e1d6,#c9bfae);box-shadow:0 2px 0 #b3a895;z-index:0}
+.ri-stone.filled b{background:radial-gradient(circle at 35% 30%,#fff6c4,#f6c64f 55%,#d99a2b);border-color:#fff;color:#7a5418;box-shadow:0 2px 0 #b9802a}
+.ri-stone.target b{transform:scale(1.18);box-shadow:0 0 0 3px #fff,0 0 14px #ffd65a}
+.ri-stone.hit b{animation:ri-hit .5s cubic-bezier(.2,1.6,.4,1)}
+@keyframes ri-hit{40%{transform:translateY(-22%) scale(1.25)}}
+.ri-stone.sweep b{transform:translateY(-22%) scale(1.22);box-shadow:0 0 0 3px #fff,0 0 16px #ffd65a}
+.ri-mini{display:flex;flex-direction:column;align-items:center;width:100%;animation:ri-mini .35s ease-out both}
+@keyframes ri-mini{from{opacity:0}}
+.ri-mini-stars{display:flex;flex-wrap:wrap-reverse;justify-content:center;width:calc(var(--st)*1);margin-bottom:calc(var(--st)*-.04)}
+.ri-mini-stars i{display:block;width:calc(var(--st)*.2);height:calc(var(--st)*.2);font-style:normal}
+.ri-mini-stars i svg{display:block;width:100%;height:100%}
+.ri-mini-shell{display:block;width:calc(var(--st)*.62)}
+.ri-mini-shell svg{display:block;width:100%;height:auto}
+@media(prefers-reduced-motion:reduce){.eb-bow,.rc-arrow svg,.ri-ask,.ri-mini{animation:none}}
+
+/* The egg carton (studio: "Eggs left in the round"): one cup per egg. Full cups are the eggs left; the egg being played rises
+   out of its cup; on the last egg the carton is empty; after a keep the lid comes down with a padlock on it. */
+.egg-carton{position:relative;margin:0 auto;width:max-content;perspective:700px}
+.ct-tray{display:grid;grid-template-columns:repeat(var(--cols),var(--e));gap:calc(var(--e)*.1) calc(var(--e)*.12);padding:calc(var(--e)*.16) calc(var(--e)*.22) calc(var(--e)*.2);border-radius:calc(var(--e)*.34);background:linear-gradient(#f3e5c8,#e2c99e);box-shadow:inset 0 2px 0 #fff8e8,inset 0 -3px 0 #cdb184,0 4px 0 #c2a272,0 10px 16px #4a3a2026}
+.cup{position:relative;width:var(--e);height:calc(var(--e)*1.02)}
+.cup-hole{position:absolute;left:6%;right:6%;bottom:8%;height:44%;border-radius:50%;background:radial-gradient(ellipse at 50% 35%,#a98a5e 0,#c9ab7e 55%,#dcc196 100%);box-shadow:inset 0 3px 4px #7a5e3a55}
+.cup-lip{position:absolute;left:0;right:0;bottom:0;height:42%;border-radius:0 0 46% 46%/0 0 70% 70%;background:linear-gradient(#ead6b0,#d9bc8d);box-shadow:inset 0 2px 0 #f8ecd2,0 2px 0 #c2a272}
+.cup-lip::before{content:'';position:absolute;left:4%;right:4%;top:-14%;height:34%;border-radius:50%;background:#e7d1a8}
+.cup-egg{position:absolute;left:13%;right:13%;bottom:12%;transition:transform .35s cubic-bezier(.2,1.5,.4,1),filter .35s}
+.cup-egg svg{display:block;width:100%;height:auto;overflow:visible}
+.cup.is-next .cup-egg{filter:drop-shadow(0 0 5px #ffd65acc)}
+.cup.just-left .cup-egg{z-index:3;animation:cup-leave .85s cubic-bezier(.4,0,.6,1) both}
+@keyframes cup-leave{0%{transform:none;opacity:1}38%{transform:translateY(-70%) rotate(-6deg) scale(1.12);opacity:1}100%{transform:translateY(170%) rotate(10deg) scale(.75);opacity:0}}
+.cup.beckon .cup-egg{filter:drop-shadow(0 0 7px #ffd65a);animation:cup-beckon .8s ease-in-out infinite}
+@keyframes cup-beckon{50%{transform:translateY(-26%) scale(1.08)}}
+/* The last egg: every cup is empty. The carton gives a little shake and a soft glow. */
+.egg-carton.is-empty .ct-tray{animation:carton-empty .7s ease-in-out .6s;box-shadow:inset 0 2px 0 #fff8e8,inset 0 -3px 0 #cdb184,0 4px 0 #c2a272,0 0 0 4px #ffd65a99,0 0 22px #ffd65a99}
+@keyframes carton-empty{20%{rotate:-3deg}45%{rotate:2.5deg}70%{rotate:-1.2deg}}
+/* The lid: hinged at the back, it swings down over the tray. Its dome bumps line up with the cups. */
+.ct-lid{position:absolute;inset:-3px -3px -2px;border-radius:calc(var(--e)*.36);transform-origin:50% 0;display:none;background:radial-gradient(ellipse calc(var(--e)*.44) calc(var(--e)*.34) at 50% 46%,#fffaf0aa,#fff0 100%) calc(var(--e)*.22 - 3px) 0/calc(var(--e)*1.12) calc(var(--e)*1.22) repeat-x,linear-gradient(#f1dfbd,#d8bb8b);box-shadow:inset 0 3px 0 #fff6e0,inset 0 -4px 0 #c4a271,0 4px 0 #b89668,0 10px 16px #4a3a2030}
+.ct-lock{position:absolute;left:50%;bottom:10%;width:calc(var(--e)*.62);transform:translateX(-50%);filter:drop-shadow(0 2px 0 #fff)}
+.ct-lock svg{display:block;width:100%;height:auto}
+.egg-carton.is-closed .ct-lid{display:block}
+.egg-carton.closing .ct-lid{animation:lid-close .75s cubic-bezier(.45,0,.3,1.3) .45s both}
+.egg-carton.closing .ct-lock{animation:lock-in .45s cubic-bezier(.2,1.7,.4,1) 1.15s both}
+@keyframes lid-close{0%{transform:rotateX(-112deg);opacity:0}25%{opacity:1}100%{transform:none}}
+/* Previews of a keep (the practice's "you can't open any more eggs", and hovering Keep): the lid hovers half-closed. */
+.egg-carton.lid-preview .ct-lid,#game-card:has(.keep-choice:not(:disabled):hover) .egg-carton:not(.is-closed) .ct-lid{display:block;opacity:.6;transform:rotateX(-58deg);transition:transform .35s}
+#game-card:has(.pass-choice:not(:disabled):hover) .cup.is-next .cup-egg{transform:translateY(-22%)}
+@media(prefers-reduced-motion:reduce){.egg-carton *{animation:none!important}.cup.just-left .cup-egg{visibility:hidden}}
+
