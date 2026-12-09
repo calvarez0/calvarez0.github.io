@@ -38,7 +38,8 @@ window.WonderwoodParks = (() => {
   function basket(filled) {
     return `<svg viewBox="0 0 120 106" aria-hidden="true">${basketBack}${filled ? [0,1,2,3,4].map(k => { const [x, y] = nest(k); return starAt(x, y - 2, .95, (k%2 ? 12 : -10)); }).join('') : ''}${basketFront}</svg>`;
   }
-  // The practice basket: the same basket, big, with a layer for stars to land in between its back and its front.
+  // The round's basket beside the eggs (and the practice's): the same basket, big, with a layer for stars to land in between
+  // its back and its front, and a coin that counts them.
   function easterBasket() {
     return `<span class="easter-basket" aria-hidden="true"><svg class="eb-art" viewBox="0 0 120 106">${basketBack}<g class="eb-stars"></g>${basketFront}</svg><span class="eb-count">0</span></span>`;
   }
@@ -49,6 +50,11 @@ window.WonderwoodParks = (() => {
     if (reduced()) return;
     g.lastElementChild.animate([{transform: 'translateY(-26px)', opacity: 0}, {transform: 'translateY(3px)', opacity: 1, offset: .7}, {transform: 'none', opacity: 1}], {duration: 300, easing: 'ease-out'});
     el.querySelector('.eb-art').animate([{transform: 'none'}, {transform: 'translateY(4%) scale(1.04,.94)'}, {transform: 'translateY(-1%) scale(.99,1.02)'}, {transform: 'none'}], {duration: 360, easing: 'ease-out'});
+  }
+  // A basket holding n stars at once (the coin says n; past 15 the heap shows 15).
+  function fillNest(el, n) {
+    el.querySelector('.eb-stars').innerHTML = Array.from({length: Math.min(n, 15)}, (_, k) => { const [x, y] = nest(k); return `<g class="eb-star" style="--k:${k}">${starAt(x, y, 1.3, (k%2 ? 14 : -12))}</g>`; }).join('');
+    el.querySelector('.eb-count').textContent = n;
   }
   // Rounds are baskets: one per round in this park. Filled for rounds played, glowing for this one, faint for rounds to come.
   const basketRow = (rounds, round, done) => Array.from({length: rounds}, (_, i) => {
@@ -157,6 +163,16 @@ window.WonderwoodParks = (() => {
       <span class="pg-lock">${PADLOCK}</span>
     </div>`;
   }
+  // The next park's gate on Pip's path (the carrot journey): a small arch in that park's colours, wound with leaves and
+  // flowers, with the park's tree on a sign. Drawn around its foot (0, 0), wide and tall enough for Pip to hop through.
+  function mapGate(look) {
+    const leaves = Array.from({length: 9}, (_, i) => { const a = Math.PI*(1 - i/8), x = Math.cos(a)*58, y = -132 - Math.sin(a)*40; return `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="11" ry="6.5" transform="rotate(${(-a*180/Math.PI + 90).toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})" ${v(i%2 ? 'leaf-dark' : 'leaf')}/>${i%2 ? '' : `<g transform="translate(${x.toFixed(1)} ${(y-3).toFixed(1)})" ${v('flower')}><circle r="3.6" cx="-3.4"/><circle r="3.6" cx="3.4"/><circle r="3.6" cy="-3.4"/><circle r="3.6" cy="3.4"/><circle r="2.6" fill="#ffd45e"/></g>`}`; }).join('');
+    const pillar = x => `<rect x="${x-11}" y="-134" width="22" height="136" rx="4" ${v('stone')}/><rect x="${x-11}" y="-134" width="22" height="136" rx="4" fill="none" stroke="#00000022" stroke-width="2"/><rect x="${x-15}" y="-142" width="30" height="11" rx="4" ${v('stone-dark')}/><circle cx="${x}" cy="-150" r="8" ${v('stone-dark')}/>`;
+    return `<g class="look-${look}"><ellipse cy="2" rx="86" ry="10" fill="#2c4a2f" opacity=".14"/>
+      <path d="M-58-130A58 44 0 0 1 58-130" fill="none" stroke-width="15" ${v('stone-dark', 'stroke')}/><path d="M-58-130A58 44 0 0 1 58-130" fill="none" stroke-width="9" ${v('stone', 'stroke')}/>
+      ${pillar(-58)}${pillar(58)}${leaves}
+      <g transform="translate(0 -196)"><path d="M-12 16l-5 14M12 16l5 14" stroke="#8a6440" stroke-width="2.5"/><rect x="-27" y="-24" width="54" height="42" rx="11" fill="#fffdf6" stroke-width="3.5" ${v('stone-dark', 'stroke')}/>${EMBLEMS[look].replace('<svg ', '<svg x="-18" y="-21" width="36" height="36" ')}</g></g>`;
+  }
   // Unlock and open a gate (the padlock jiggles, springs and drops; the doors creak open; birdsong).
   async function openGate(g, sfx) {
     const art = window.WonderwoodArt, lock = g.querySelector('.pg-lock'), host = g.closest('.game-card') || g;
@@ -188,14 +204,20 @@ window.WonderwoodParks = (() => {
 
   // Practice → park 1. The closed gate settles in; the practice rosette drops onto it with a shine, then flies up into
   // the "Practice" badge (practice is done). The padlock springs, the doors swing open onto the park (onOpen switches the whole
-  // game to the park and brings in the scoreboard), and the park's first egg hops. ready() shows the Play button.
+  // game to the park and brings in the scoreboard), and the park's first egg hops. ready() then walks us in.
   function gateScene(look, style) {
-    return `<div class="gate-scene"><div class="gs-stage">${gate(look, {style})}<span class="gs-medal">${rosette}</span></div></div>`;
+    return `<div class="gate-scene"><div class="gs-stage">${gate(look, {style})}<span class="gs-medal">${rosette}</span>${[-20, -7, 95, 108].map(x => `<span class="gs-egg look-${look}" style="left:${x}%">${window.WonderwoodSequence.icon(style, false)}<i class="gs-star">${window.WonderwoodRewards.star}</i></span>`).join('')}</div></div>`;
   }
-  async function playGate(root, {onOpen, ready, sfx}) {
+  // at(moment): when Pip is telling the child the practice is over ("Great job! …Let's head to our first park!"), resolves once
+  // his line reaches that moment, and the gate tells the story with him: after the rosette, eggs pop up on the grass on
+  // either side of the gate ("lots of eggs waiting for us to discover"), a star springs out of each in turn ("collect as many
+  // points as we can"), the padlock rattles and the eggs bounce ("Are you ready?"), and on "Let's head to our first park!" the
+  // gate opens and the eggs hop in through it. Without at, the gate simply opens after the rosette.
+  async function playGate(root, {onOpen, ready, sfx, at}) {
     const art = window.WonderwoodArt, g = root.querySelector('.park-gate'), medal = root.querySelector('.gs-medal'), host = root.closest('.game-card') || root;
-    const alive = () => root.isConnected;
-    if(reduced()) { medal.remove(); g.classList.add('open', 'unlocked'); onOpen(); ready(); return; }
+    const alive = () => root.isConnected, eggs = at ? [...root.querySelectorAll('.gs-egg')] : [], cue = name => at ? at(name) : Promise.resolve();
+    if(reduced()) { medal.remove(); root.querySelectorAll('.gs-egg').forEach(e => e.remove()); g.classList.add('open', 'unlocked'); onOpen(); ready(); return; }
+    if(!at) root.querySelectorAll('.gs-egg').forEach(e => e.remove());
     root.querySelector('.gs-stage').classList.add('arrive');
     await wait(700); if(!alive()) return;
     medal.classList.add('in'); sfx('correct');
@@ -203,7 +225,7 @@ window.WonderwoodParks = (() => {
     const [x, y] = art.centre(medal, host);
     art.burstAt(host, x, y, 14, 8);
     medal.classList.add('shine');
-    await wait(1500); if(!alive()) return;
+    await Promise.all([wait(1500), cue('badge')]); if(!alive()) return;
     // The rosette flies up into the Practice badge, which pops: practice is done.
     const badge = document.querySelector('#round-status .mode-badge'), m = medal.getBoundingClientRect(), b = badge?.getBoundingClientRect();
     if(b) {
@@ -213,8 +235,30 @@ window.WonderwoodParks = (() => {
       badge.animate([{transform:'scale(1)'}, {transform:'scale(1.3)'}, {transform:'scale(1)'}], {duration:360, easing:'cubic-bezier(.2,1.6,.4,1)'});
       const [bx, by] = art.centre(badge, host); art.burstAt(host, bx, by, 16, 8);
     } else medal.classList.add('away');
-    await wait(420); if(!alive()) return;
+    if(at) {
+      await cue('eggs'); if(!alive()) return;
+      for(const [k, egg] of eggs.entries()) setTimeout(() => { if(!alive()) return; egg.classList.add('in'); sfx('tick', k+2); }, k*260);
+      await cue('points'); if(!alive()) return;
+      for(const [k, egg] of eggs.entries()) {
+        setTimeout(() => {
+          if(!alive()) return;
+          egg.classList.add('starred');
+          egg.animate([{transform:'none'}, {transform:'translateY(-22%) scale(1.06,.94)', offset:.4}, {transform:'none'}], {duration:480, easing:'ease-out'});
+          const [ex, ey] = art.centre(egg.querySelector('.gs-star'), host); art.burstAt(host, ex, ey, 10, 6); sfx('coin', k+1);
+        }, k*520);
+      }
+      await cue('ready'); if(!alive()) return;
+      g.querySelector('.pg-lock').classList.add('jiggle'); sfx('lock', 0);
+      eggs.forEach((egg, k) => egg.animate([{transform:'none'}, {transform:'translateY(-16%)'}, {transform:'none'}, {transform:'translateY(-10%)'}, {transform:'none'}], {duration:700, delay:k*80, easing:'ease-in-out'}));
+      setTimeout(() => g.querySelector('.pg-lock').classList.remove('jiggle'), 600);
+    }
+    await Promise.all([wait(420), cue('open')]); if(!alive()) return;
     await openGate(g, sfx); if(!alive()) return;
+    // In they go: each egg hops through the open gate into the park.
+    eggs.forEach((egg, k) => {
+      const dx = egg.parentElement.offsetWidth/2 - (egg.offsetLeft + egg.offsetWidth/2), dy = -egg.parentElement.offsetHeight*.12;
+      egg.animate([{transform:'none', opacity:1}, {transform:`translate(${dx*.55}px, ${dy-40}px) scale(.85)`, opacity:1, offset:.5}, {transform:`translate(${dx}px, ${dy}px) scale(.4)`, opacity:0}], {duration:720, delay:k*140, easing:'ease-in', fill:'forwards'});
+    });
     onOpen();
     await wait(900); if(alive()) ready();
   }
@@ -222,7 +266,7 @@ window.WonderwoodParks = (() => {
   // Park 1 → park 2: a side-scrolling trip across one long landscape (scenery.js). The camera pans from park 1 (its gate open
   // behind Pip, its oaks and bushes) past a signpost to park 2, while Pip hops along a dirt path; the sky, the hills and the
   // trees change from one park to the other, and the far hills slide by more slowly than the ground. At park 2's gate the
-  // padlock springs and the doors open (onArrive switches the game to park 2). ready() shows the Play button.
+  // padlock springs and the doors open (onArrive switches the game to park 2). ready() then walks us in.
   function travelScene(from, to, style) {
     const t = S.trip(from, to);
     return `<div class="travel-world" aria-hidden="true">${[0, 1, 2].map(k => `<span class="tw-cloud" style="--k:${k}">${S.cloud(k%2 ? 'sc-cloud-blossom' : 'sc-cloud')}</span>`).join('')}<div class="tw-strip">
@@ -239,7 +283,7 @@ window.WonderwoodParks = (() => {
     // opening) never leaves a gap. Pip's place on the trip is a fraction t from 0 (park 1's gate) to 1 (park 2's gate).
     let t = 0, lift = 0, laid = '';
     const geo = () => {
-      // On tall (phone) screens the ground sits higher, so the Play button underneath never covers the gate or Pip.
+      // On tall (phone) screens the ground sits higher, so the action bar underneath never covers the gate or Pip.
       const W = world.clientWidth, H = world.clientHeight, SW = W*2.5, groundY = H*(H > W ? .7 : .8), gateH = Math.min(H*.46, W*.5), gateW = gateH*340/330;
       const fromX = W*.3, toX = SW - W*.5, x0 = fromX + gateW*.55, x1 = toX - gateW*.62;
       return {W, H, SW, groundY, gateH, gateW, fromX, toX, x0, x1, yAt: x => groundY - 4 + Math.sin(x/W*5)*H*.012};
@@ -297,11 +341,11 @@ window.WonderwoodParks = (() => {
     onArrive();
     await wait(900); if(alive()) ready();
   }
-  // Pressing Play: we walk in through the open gate (it grows past the edges of the screen and the park is all around).
+  // Walking in: we go through the open gate (it grows past the edges of the screen and the park is all around).
   async function zoomThrough(g) {
     if(!g || reduced()) return;
     g.style.transformOrigin = '50% 70%';
     await g.animate([{transform:'scale(1)', opacity:1}, {transform:'scale(1.6)', opacity:1, offset:.45}, {transform:'scale(3.4)', opacity:0}], {duration:900, easing:'cubic-bezier(.5,0,.7,.5)', fill:'forwards'}).finished.catch(()=>{});
   }
-  return {NAMES, EMBLEMS, scenery, badge, basket, easterBasket, nestStar, roundCard, playRoundCard, drift, gate, openGate, gateScene, playGate, travelScene, playTravel, zoomThrough};
+  return {NAMES, EMBLEMS, scenery, badge, basket, easterBasket, nestStar, fillNest, mapGate, roundCard, playRoundCard, drift, gate, openGate, gateScene, playGate, travelScene, playTravel, zoomThrough};
 })();

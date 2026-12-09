@@ -36,10 +36,13 @@ const tapEgg=page=>page.locator('#object:not(.locked):not(:disabled):not(.await-
     }
     async function practice(examples=0){
       await compare();await explore(examples);
-      // One demo: the first egg passed (2), the second kept (7) and its points in the scoreboard; the last two stay closed. No button: it moves on by itself.
+      // One demo: the first egg passed (2), the second kept (7) and its points in the basket; the last two stay closed. No button: it moves on by itself.
       await page.locator('.demo-choice').waitFor();
-      assert.deepEqual(await page.evaluate(()=>[...['.is-gone','.is-kept','.is-locked'].map(c=>document.querySelectorAll('.demo-choice '+c).length),document.querySelector('.demo-choice .demo-board b').textContent,document.querySelectorAll('#actions button').length]),[1,1,2,'7',0]);
-      // The pretend round's first egg opens by itself: opening was practised before the demo.
+      assert.deepEqual(await page.evaluate(()=>[...['.is-gone','.is-kept','.is-locked'].map(c=>document.querySelectorAll('.demo-choice '+c).length),document.querySelector('.demo-choice .demo-basket .eb-count').textContent,document.querySelectorAll('#actions button').length]),[1,1,2,'7',0]);
+      // Then the basket ("See this basket?") and the round's eggs ("Here are five eggs!"), with nothing to tap; the basket stays
+      // beside the stage for the pretend round. Its first egg opens by itself: opening was practised before the demo.
+      await title('See this basket?');assert.deepEqual(await buttons(),[]);
+      await title('Here are the eggs!');assert.deepEqual(await buttons(),[]);assert.equal(await page.locator('#side-basket').isVisible(),true);
       assert.deepEqual(await buttons(),[]);
       assert.match(await page.locator('#tutorial-pass').getAttribute('aria-label'),/Gone for good/);assert.equal(await page.locator('#tutorial-pass .cf-symbols').count(),1);assert.equal(await page.locator('.keep-choice').isDisabled(),true);await page.locator('#tutorial-pass').click();
       // Pass: the stars float away and the next egg rolls straight in (no "stays behind" screen).
@@ -47,8 +50,9 @@ const tapEgg=page=>page.locator('#object:not(.locked):not(:disabled):not(.await-
       // After the pass, the next egg opens by itself.
       await page.locator('#tutorial-keep').click();
       assert.equal(await page.locator('#game-title').textContent(),'You kept a prize!');assert.deepEqual(await buttons(),[]);
-      // Practice points don't count: the kept stars go into a practice basket, not a scoreboard.
-      assert.equal(await page.locator('.practice-basket').count(),1);assert.equal(await page.locator('#score').isVisible(),false);
+      // Practice points don't count: the kept stars go into the round's basket beside the stage, not a scoreboard.
+      assert.equal(await page.locator('#side-basket').isVisible(),true);assert.equal(await page.locator('#score').isVisible(),false);
+      assert.equal(await page.locator('#side-basket .eb-count').textContent(),await page.locator('#reveal-area .prize').getAttribute('data-value'));
       // The very last egg has no button (it can't be passed), and it opens by itself.
       await title('The last prize is yours!');assert.deepEqual(await buttons(),[]);
     }
@@ -58,22 +62,24 @@ const tapEgg=page=>page.locator('#object:not(.locked):not(:disabled):not(.await-
     assert.deepEqual(await buttons(),[]);
     // The story screen explains the goal before the rewards.
     await page.locator('.demo-story').waitFor();assert.equal(await page.locator('.demo-story .demo-board b').textContent(),'4');assert.deepEqual(await buttons(),[]);
-    // "What's inside the eggs?": a ruler from 1 to 10 and four eggs (4, 10, 1, 7) that open one at a time, each into a column
-    // with one star per point (no reward cards, no staircase), then straight on to the comparison.
+    // "What's inside the eggs?": a ruler from 1 to 10 and three eggs (1, 5, 10) that open one at a time, each into a column
+    // with one star per point; then the other columns fill in (no reward cards), and straight on to the comparison.
     await page.locator('.ri-stone.filled').first().waitFor();
     assert.deepEqual(await page.locator('.ri-stone b').allTextContents(),Array.from({length:10},(_,i)=>String(i+1)));
-    assert.deepEqual(await page.locator('.ri-stone.filled').evaluateAll(e=>e.map(x=>[+x.querySelector('b').textContent,x.querySelectorAll('.ri-mini-stars i').length])),[[1,1],[4,4],[7,7],[10,10]]);
+    assert.deepEqual(await page.locator('.ri-stone.filled').evaluateAll(e=>e.map(x=>[+x.querySelector('b').textContent,x.querySelectorAll('.ri-slot.on').length])),Array.from({length:10},(_,i)=>[i+1,i+1]));
     assert.equal(await page.locator('.ci-col,.cg-slot').count(),0);
     assert.equal(await page.locator('.reward-grid').count(),0);
     assert.deepEqual(await buttons(),[]);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     await page.screenshot({path:path.join(__dirname,'preview-reward-guide.png'),fullPage:true});
     await page.locator('[data-answer="1"]').waitFor();
-    await practice(6);
+    // Five practice eggs by default: as many as a round has.
+    assert.equal(await page.locator('#prior-count').inputValue(),'5');
+    await practice(5);
     assert.equal(await page.locator('#score span').textContent(),'0');
     await page.screenshot({path:path.join(__dirname,'preview-practice.png'),fullPage:true});
     // No "Can we go back?", no rules screen: the practice's last prize leads to the gate into park 1, then round 1.
-    await title('Time to play!');await page.locator('#play-action:not(.waiting):not(.locked)').click({force:true,timeout:20000});
+    await page.waitForFunction(()=>document.body.dataset.mode==='park',null,{timeout:30000});await page.waitForFunction(()=>document.body.dataset.phase==='game',null,{timeout:30000});assert.equal(await page.locator('#play-action').count(),0);
     await title('Egg 1 of 5');
     assert.equal(await page.locator('#progress .sequence-token').count(),5);
     assert.equal(await page.locator('#mute').isVisible(),true);
@@ -83,7 +89,7 @@ const tapEgg=page=>page.locator('#object:not(.locked):not(:disabled):not(.await-
     assert.equal(after.events.filter(x=>x.event==='tutorial_reveal').length,3);
     assert.equal(after.events.filter(x=>x.event==='tutorial_complete').length,1);
     assert.equal(after.events.filter(x=>x.event==='tutorial_hint').length,1);
-    assert.equal(after.events.filter(x=>x.event==='reveal'&&x.phase==='prior').length,6);
+    assert.equal(after.events.filter(x=>x.event==='reveal'&&x.phase==='prior').length,5);
     const order=after.events.map(x=>x.event);assert.ok(order.indexOf('prior_complete')<order.indexOf('tutorial_reveal'));
     assert.ok(order.indexOf('tutorial_complete')<order.indexOf('round_started'));
     assert.ok(after.events.filter(x=>x.event.startsWith('tutorial')).every(x=>x.round===null));
@@ -92,7 +98,7 @@ const tapEgg=page=>page.locator('#object:not(.locked):not(:disabled):not(.await-
     await page.locator('#prior-count').fill('0');
     await page.locator('#reset-game').click();
     await page.locator('.ri-stone.filled').first().waitFor();
-    assert.equal(await page.locator('.ri-stone b').first().textContent(),'1');assert.equal(await page.locator('.ri-stone').nth(9).locator('.ri-mini-stars i').count(),10);assert.doesNotMatch(await page.locator('.scene').textContent(),/rare|rarity|common|legendary/i);
+    assert.equal(await page.locator('.ri-stone b').first().textContent(),'1');assert.equal(await page.locator('.ri-stone').nth(9).locator('.ri-slot.on').count(),10);assert.doesNotMatch(await page.locator('.scene').textContent(),/rare|rarity|common|legendary/i);
     await page.locator('[data-answer="1"]').waitFor();await compare();
     await page.locator('.chest-object').waitFor();
     await page.locator('#tutorial-pass').waitFor();

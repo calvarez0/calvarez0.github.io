@@ -41,7 +41,7 @@ const tapEgg=page=>page.locator('#object:not(.locked):not(:disabled):not(.await-
     await checkCount(3,'.prize:not(.counting-prize) .points-stars');assert.equal(await page.locator('#score span').textContent(),'0');
     // The example moves on by itself, to the gate into the game.
     await page.locator('#open-action:not(:disabled):not(.locked)').click();
-    await page.locator('#play-action:not(.waiting):not(.locked)').click({force:true,timeout:20000});await page.waitForFunction(()=>document.querySelector('#game-title').textContent==='Egg 1 of 3');await tapEgg(page);
+    await page.waitForFunction(()=>document.body.dataset.phase==='game',null,{timeout:30000});assert.equal(await page.locator('#play-action').count(),0);await page.waitForFunction(()=>document.querySelector('#game-title').textContent==='Egg 1 of 3');await tapEgg(page);
     await checkCount(1,'#keep-action');await page.locator('#pass-action').click();await checkCount(5,'#keep-action:not(:disabled)');
     await page.locator('#pass-action').click();
     await page.waitForFunction(()=>document.querySelector('.counting-prize')?.dataset.count==='6');

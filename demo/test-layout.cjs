@@ -38,8 +38,8 @@ const {pathToFileURL}=require('node:url');
     // Pip's hello and the story move on by themselves; switch to a phone before the rewards come up.
     await page.setViewportSize({width:390,height:844});
     await page.locator('.ri-stone.filled').first().waitFor();
-    assert.equal(await page.locator('.ri-stone').count(),10);assert.equal(await page.locator('.ri-mini-stars i').count(),22);
-    // The rewards screen (four opened eggs on the 1–10 stones) fits the phone without the game scrolling.
+    assert.equal(await page.locator('.ri-stone').count(),10);assert.equal(await page.locator('.ri-slot').count(),55);assert.equal(await page.locator('.ri-slot.on').count(),55);
+    // The rewards screen (all ten columns of stars over the 1–10 stones) fits the phone without the game scrolling.
     await fits();
     await page.locator('#game-scroll').evaluate(e=>e.scrollTop=e.scrollHeight);
     assert.equal(await page.locator('#game-scroll').evaluate(e=>e.scrollTop),0);

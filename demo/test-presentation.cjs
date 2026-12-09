@@ -35,8 +35,19 @@ const tapEgg=page=>page.locator('#object:not(.locked):not(:disabled):not(.await-
     await page.locator('#keep-action').click();await page.waitForFunction(()=>document.querySelector('#score span').textContent==='3');
     await select('reward','items');assert.equal(await page.locator('#score span').textContent(),'3');
     assert.equal(await page.locator('#game-title').textContent(),'It’s yours!');
-    await page.locator('#primary-action').click();await tapEgg(page);await page.locator('#keep-action').click();
+    // The next round comes by itself (switching the look mid-way doesn't stop it).
+    await page.waitForFunction(()=>/^(Egg|Chest) 1 of 2$/.test(document.querySelector('#game-title').textContent),null,{timeout:20000});await tapEgg(page);await page.locator('#keep-action').click();
+    // Speed (studio): applies at once to every animation and timer, and is logged and exported.
+    await page.locator('#speed').fill('80');assert.equal(await page.locator('#speed-out').textContent(),'80%');
+    assert.equal(await page.evaluate(()=>window.WonderwoodPace.factor),1.25);assert.equal(await page.evaluate(()=>document.body.animate([],{duration:400}).effect.getTiming().duration),500);
+    // Park background (studio): plain colour instead of the scenery, at once and logged; green in Sunny Meadow.
+    assert.equal(await page.locator('.scenery').isVisible(),true);
+    await page.locator('[name=background][value=plain]').check();
+    assert.equal(await page.locator('.scenery').isVisible(),false);
+    await page.waitForFunction(()=>getComputedStyle(document.querySelector('#game-card')).backgroundColor==='rgb(213, 236, 194)',null,{timeout:5000});
     const data=await exported();
+    assert.equal(data.config.background,'plain');assert.equal(data.initialConfig.background,'scenery');assert.deepEqual(data.events.filter(x=>x.event==='background_changed').map(x=>[x.previous,x.background]),[['scenery','plain']]);
+    assert.equal(data.config.speed,80);assert.equal(data.initialConfig.speed,95);assert.deepEqual(data.events.filter(x=>x.event==='speed_changed').map(x=>x.speed),[80]);
     assert.equal(data.total,6);assert.equal(data.collected.length,2);
     assert.equal(data.initialConfig.style,'chest');assert.equal(data.initialConfig.reward,'points');
     assert.equal(data.config.style,'egg');assert.equal(data.config.reward,'items');

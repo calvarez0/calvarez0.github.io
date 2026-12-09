@@ -33,7 +33,7 @@ async function practiceEggs(page,n,onEach=async()=>{}){
     await page.locator('#primary-action').click();
     // The examples move on by themselves; the last one leads to the gate into park 1, and Play starts round 1.
     await practiceEggs(page,2);
-    await page.locator('#play-action:not(.waiting):not(.locked)').click({force:true,timeout:20000});
+    await page.waitForFunction(()=>document.body.dataset.phase==='game',null,{timeout:30000});assert.equal(await page.locator('#play-action').count(),0);
     await page.waitForFunction(()=>document.querySelector('#game-title').textContent==='Egg 1 of 3');
     await tapEgg(page);
     // After a pass, the old (now disabled) buttons stay while its stars float away; wait for the next egg's Keep.
@@ -41,7 +41,9 @@ async function practiceEggs(page,n,onEach=async()=>{}){
     assert.match(await page.locator('.treasure-ring').getAttribute('aria-label'),/8 points/);assert.equal(await page.locator('.ring-star').count(),8);
     await page.screenshot({path:path.join(__dirname,'preview-reveal.png'),fullPage:true,animations:'disabled'});
     await page.locator('#keep-action').click();await page.waitForFunction(()=>document.querySelector('#score span').textContent==='8');
-    await page.locator('#primary-action').click();await tapEgg(page);await page.locator('#pass-action').click();await page.locator('#pass-action').click();
+    // No "Next round": once the kept stars are in the basket, the next round starts by itself.
+    assert.equal(await page.locator('#side-basket .eb-count').textContent(),'8');assert.equal(await page.locator('#actions button').count(),0);
+    await page.waitForFunction(()=>document.querySelector('#game-title').textContent==='Egg 1 of 3',null,{timeout:20000});await tapEgg(page);await page.locator('#pass-action').click();await page.locator('#pass-action').click();
     await page.waitForFunction(()=>document.querySelector('#game-title').textContent==='What a lovely adventure!');
     await page.waitForFunction(()=>document.querySelector('#score span').textContent==='18');
     const jsonDownload=page.waitForEvent('download');await page.locator('#export-json').click();

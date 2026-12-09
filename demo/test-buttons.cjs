@@ -35,9 +35,10 @@ async function practiceEggs(page,n,onEach=async()=>{}){
         window.actionStates=[];
         const snap=()=>window.actionStates.push({title:document.querySelector('#game-title').textContent,game:/^Round \d/.test(document.querySelector('#round-status').textContent)&&!document.querySelector('#play-action'),over:Math.max((g=>g.scrollHeight-g.clientHeight)(document.querySelector('#game-scroll')),Math.max(...['.scene-copy','.reveal-area','.scene-caption'].map(q=>document.querySelector(q).getBoundingClientRect().bottom))-document.querySelector('#scene').getBoundingClientRect().bottom-1),buttons:[...document.querySelectorAll('#actions button')].map(b=>{const r=b.getBoundingClientRect();return {text:b.textContent,disabled:b.disabled,spent:b.classList.contains('spent'),x:Math.round(r.x),y:Math.round(r.y),w:Math.round(r.width),h:Math.round(r.height),clipped:b.scrollHeight>b.clientHeight+1||b.scrollWidth>b.clientWidth+1};})});
         snap();new MutationObserver(snap).observe(document.querySelector('#actions'),{childList:true,attributes:true,subtree:true,characterData:true});
+        // A new screen may leave the (empty) action bar untouched, so a new title counts as a state too.
+        new MutationObserver(snap).observe(document.querySelector('#game-title'),{childList:true,characterData:true,subtree:true});
       });
       const click=async id=>{await page.locator(id).click();};
-      const next=()=>click('#primary-action');
       // Pip's hello, the story, the rewards, right answers, the demo and the examples all move on by themselves:
       // the only taps before the game are the answers, Open and the practice Pass/Keep.
       assert.equal(await page.locator('#actions button').count(),0);
@@ -49,12 +50,14 @@ async function practiceEggs(page,n,onEach=async()=>{}){
       await click('#tutorial-pass');
       await click('#tutorial-keep');
       await page.waitForFunction(()=>document.querySelector('#game-title').textContent==='The last prize is yours!');
-      await page.locator('#play-action:not(.waiting):not(.locked)').click({force:true,timeout:20000});
+      await page.waitForFunction(()=>document.body.dataset.phase==='game',null,{timeout:30000});assert.equal(await page.locator('#play-action').count(),0);
       await page.waitForFunction(()=>document.querySelector('#game-title').textContent==='Egg 1 of 3');
+      // No "Next round": after the round's last egg is kept, the next round starts by itself.
       for(let round=0;round<2;round++){
+        await page.waitForFunction(()=>document.querySelector('#game-title').textContent==='Egg 1 of 3'&&document.querySelector('#object:not(:disabled)'));
         await tapEgg(page);await click('#pass-action');await click('#pass-action');
-        await page.waitForFunction(()=>/Next round|All done/.test(document.querySelector('#actions').textContent));
-        if(round===0)await next();
+        if(round===0)await page.waitForFunction(()=>document.querySelector('#game-title').textContent==='It’s yours!');
+        else await page.waitForFunction(()=>/All done/.test(document.querySelector('#actions').textContent));
       }
       const states=await page.evaluate(()=>window.actionStates);
       const [left,right]=states.find(s=>s.game&&s.buttons.length===2).buttons, middle=(left.x+right.x+right.w)/2;
@@ -63,7 +66,8 @@ async function practiceEggs(page,n,onEach=async()=>{}){
         assert.ok(state.over<=0,label+' game scene is cut off by '+state.over);
         // While a Pass plays out, the chosen button is drawn pressed in: not a layout state.
         if(state.buttons.some(b=>b.spent))continue;
-        if(state.game)assert.equal(state.buttons.length,!state.buttons.length&&/^Egg 1 of/.test(state.title)?0:2,label);
+        // The open gate, a round's first egg (before it's opened) and a round's end have no buttons at all.
+        if(state.game)assert.equal(state.buttons.length,!state.buttons.length&&/^(Egg 1 of|It’s yours!|Time to play!)/.test(state.title)?0:2,label);
         if(state.buttons.length===2) {
           for(const [i,slot] of [left,right].entries())assert.deepEqual([state.buttons[i].x,state.buttons[i].y,state.buttons[i].w,state.buttons[i].h],[slot.x,slot.y,slot.w,slot.h],label);
         } else if(state.buttons.length) {

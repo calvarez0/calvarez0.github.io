@@ -28,7 +28,6 @@ const {Session}=require('./engine.js');
     await page.goto(pathToFileURL(path.join(__dirname,'index.html')).href);
     const body=k=>page.evaluate(k=>document.body.dataset[k],k);
     const title=t=>page.waitForFunction(t=>document.querySelector('#game-title').textContent===t,t,{timeout:15000});
-    const play=()=>page.locator('#play-action:not(.waiting):not(.locked)').click({force:true,timeout:15000});
     const cssVar=name=>page.evaluate(n=>getComputedStyle(document.body).getPropertyValue(n).trim(),name);
     // Studio defaults: 1 + Binomial(9, p) with p = .8/.5/.2, good → bad, five rounds in each park.
     assert.deepEqual(await Promise.all(['#binom-min','#binom-n','#p-good','#p-neutral','#p-bad','#rounds-1','#rounds-2'].map(s=>page.locator(s).inputValue())),['1','9','0.8','0.5','0.2','5','5']);
@@ -58,11 +57,12 @@ const {Session}=require('./engine.js');
     await practiceEggs(page,2,async()=>{shown.push(Number(await page.locator('.prize .point-prize').textContent()));assert.equal(await page.locator('#open-action.pass-choice.next-choice').count(),1);assert.equal(await page.locator('.keep-choice').count(),0);});
     assert.deepEqual(shown,expected.prior);
     // The gate: practice done, then park 1 (Sunny Meadow) opens and the scoreboard arrives.
-    await title('Time to play!');
+    await page.waitForFunction(()=>document.body.dataset.mode==='park',null,{timeout:30000});
     assert.equal(await body('mode'),'park');assert.equal(await body('scene'),'meadow');
     assert.equal(await page.locator('#score').isVisible(),true);assert.equal(await page.locator('#score span').textContent(),'0');
     assert.equal(await cssVar('--egg-edge'),'#e09b4f');
-    await play();await title('Egg 1 of 2');
+    // No Play button: we walk in through the open gate by ourselves.
+    await title('Egg 1 of 2');assert.equal(await page.locator('#play-action').count(),0);
     assert.match(await page.locator('#round-status').textContent(),/^Round 1 of 2 · Park 1/);
     // Rounds are baskets: one per round in this park, this round's glowing.
     assert.equal(await page.locator('#round-status .mb-basket').count(),2);assert.equal(await page.locator('#round-status .mb-basket.is-now').count(),1);
@@ -71,21 +71,20 @@ const {Session}=require('./engine.js');
     assert.ok(await under());assert.equal(await page.locator('.sequence-token.is-last .seq-flag').count(),1);
     // No words on the child's screen: the title is for screen readers (and the studio) only.
     assert.equal(await page.locator('#game-title').evaluate(e=>e.getBoundingClientRect().width<=1),true);assert.equal(await page.locator('#child-sees').textContent(),'Egg 1 of 2');
-    // Park 1: keep the first egg twice.
+    // Park 1: keep the first egg twice. There is no "Next round" or "Next park": each comes by itself.
     for(let r=0;r<2;r++){
-      if(r)await page.locator('#primary-action').click();
+      await title('Egg 1 of 2');
       await tapEgg(page);await page.locator('#keep-action').click();
-      await page.waitForFunction(()=>/Next|All done/.test(document.querySelector('#actions').textContent));
-      // Keeping the first egg locks the one still ahead; this round's basket is now full.
+      await title('It’s yours!');assert.equal(await page.locator('#actions button').count(),0);
+      // Keeping the first egg locks the one still ahead; this round's basket (beside the stage and in the badge) is now full.
       assert.equal(await page.locator('.sequence-token.is-unreached .seq-lock').count(),1);
       assert.equal(await page.locator('#round-status .mb-basket.is-done').count(),r+1);
+      assert.equal(await page.locator('#side-basket .eb-count').textContent(),await page.locator('#reveal-area .prize').getAttribute('data-value'));
     }
-    assert.match(await page.locator('#actions').textContent(),/Next park/);
-    // The trip: Pip hops to Blossom Grove, which opens; then park 2's first round.
-    await page.locator('#primary-action').click();
+    // The trip: Pip hops to Blossom Grove, which opens, and we walk in by ourselves (no Play): park 2's first round.
     await title('A new park!');
     assert.equal(await body('scene'),'blossom');assert.equal(await cssVar('--egg-edge'),'#d0607f');
-    await play();await title('Egg 1 of 2');
+    await title('Egg 1 of 2');assert.equal(await page.locator('#play-action').count(),0);
     assert.match(await page.locator('#round-status').textContent(),/^Round 1 of 1 · Park 2/);
     await tapEgg(page);await page.locator('#keep-action').click();
     await page.waitForFunction(()=>/All done/.test(document.querySelector('#actions').textContent));
@@ -104,7 +103,7 @@ const {Session}=require('./engine.js');
     // Swapping the looks: park 1 is Blossom Grove.
     await page.locator('#park-swap').check();await page.locator('#rounds-2').fill('0');
     await page.locator('#jump-target').selectOption('gate');await page.locator('#jump-go').click();
-    await title('Time to play!');assert.equal(await body('scene'),'blossom');
+    await page.waitForFunction(()=>document.body.dataset.mode==='park',null,{timeout:30000});assert.equal(await body('scene'),'blossom');
     // Invalid world settings are reported, not applied.
     await page.locator('#p-bad').fill('1.5');await page.locator('#reset-game').click();
     assert.match(await page.locator('#settings-error').textContent(),/bad world/);
@@ -115,10 +114,11 @@ const {Session}=require('./engine.js');
     await phone.goto(pathToFileURL(path.join(__dirname,'index.html')).href);
     for(const target of ['gate','travel']){
       await phone.locator('#jump-target').selectOption(target);await phone.locator('#jump-go').click();
-      await phone.locator('#play-action:not(.waiting)').waitFor({timeout:15000});
+      await phone.waitForFunction(t=>document.body.dataset.scene===(t==='gate'?'meadow':'blossom'),target,{timeout:15000});
       assert.equal(await phone.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth),0,target);
     }
     await phone.screenshot({path:path.join(__dirname,'preview-travel-mobile.png')});
+    await phone.close();
     // With motion on, the celebrations stay smooth: at least 30 frames a second through the gate's confetti and the round card.
     const live=await browser.newPage({viewport:{width:1280,height:820}});live.on('pageerror',e=>errors.push(e.message));
     await live.goto(pathToFileURL(path.join(__dirname,'index.html')).href);await live.locator('#voice-enabled').uncheck();
@@ -131,7 +131,7 @@ const {Session}=require('./engine.js');
     // the stars in the pile), and each opened prize settles onto its numbered stone.
     await live.locator('#jump-target').selectOption('catalog');await live.locator('#jump-go').click();
     await live.locator('.ri-stone.shown').first().waitFor({timeout:15000});assert.equal(await live.locator('.ri-stone.filled').count(),0);
-    for(const [k,n] of [4,10,1,7].entries()){
+    for(const [k,n] of [1,5,10].entries()){
       await live.waitForFunction(n=>{const p=document.querySelector('.ri-stage .points-prize');return p&&p.dataset.count===String(n)&&p.querySelectorAll('.points-stars .count-star').length===n;},n,{timeout:25000});
       await live.waitForFunction(([n,k])=>document.querySelectorAll('.ri-stone')[n-1].classList.contains('filled')&&document.querySelectorAll('.ri-stone.filled').length===k+1,[n,k],{timeout:15000});
     }
@@ -139,9 +139,9 @@ const {Session}=require('./engine.js');
     await live.locator('#jump-target').selectOption('game');await live.locator('#jump-go').click();
     await tapEgg(live);await live.locator('#pass-action:not(:disabled):not(.locked)').click({timeout:20000});
     const ghost=await live.waitForSelector('.fx-ghost-star'), y=()=>ghost.evaluate(e=>{const r=e.getBoundingClientRect();return r.top+r.height/2;});
-    const start=await y();await live.waitForTimeout(420);assert.ok(await y()>start+10,'passed stars go down');
+    const start=await y();await live.waitForTimeout(520);assert.ok(await y()>start+10,'passed stars go down');
     await live.close();
-    await page.locator('#jump-target').selectOption('gate');await page.locator('#jump-go').click();await title('Time to play!');
+    await page.locator('#jump-target').selectOption('gate');await page.locator('#jump-go').click();await page.waitForFunction(()=>document.body.dataset.mode==='park',null,{timeout:30000});
     await page.screenshot({path:path.join(__dirname,'preview-gate.png')});
     assert.deepEqual(errors,[]);
     console.log('PASS: Practice Garden (plush eggs, badge, no scoreboard), practice eggs drawn from park 1’s world, the gate into park 1, the trip to park 2, park looks and egg colours, the studio’s worlds and 3×3 condition grid, exports with park/world/condition, swapped looks, invalid p, phone layout.');

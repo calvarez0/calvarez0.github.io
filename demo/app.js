@@ -10,12 +10,13 @@
   const wait=ms=>new Promise(ok=>setTimeout(ok,ms));
   $('guide-avatar').innerHTML=pip;$('tap-hint').querySelector('.tap-hand').innerHTML=hand;
   $('game-card').insertAdjacentHTML('afterbegin',P.scenery());
+  $('scene').insertAdjacentHTML('beforeend',`<div id="side-basket" class="side-basket" aria-hidden="true" hidden>${P.easterBasket()}</div>`);
   const {treasure, star:starArt} = window.WonderwoodRewards;
   function readConfig() {
     const [park1,park2]=document.querySelector('[name=condition]:checked').value.split('-');
     // An empty box is invalid, not zero (an empty p would otherwise silently mean p = 0).
     const num=id=>$(id).value.trim()===''?NaN:Number($(id).value);
-    return {onboarding:$('onboarding-enabled').checked,journey:$('journey-enabled').checked,style:document.querySelector('[name=style]:checked').value,reward:document.querySelector('[name=reward]:checked').value,buttons:document.querySelector('[name=buttons]:checked').value,tracker:document.querySelector('[name=tracker]:checked').value,horizon:Number($('horizon').value),rounds1:num('rounds-1'),rounds2:num('rounds-2'),priorCount:Number($('prior-count').value),binomN:num('binom-n'),binomMin:num('binom-min'),pGood:num('p-good'),pNeutral:num('p-neutral'),pBad:num('p-bad'),park1,park2,parkSwap:$('park-swap').checked,manualEnabled:$('manual-enabled').checked,manualText:$('manual-values').value,manualPriorText:$('manual-prior').value,seed:$('seed').value};
+    return {onboarding:$('onboarding-enabled').checked,journey:$('journey-enabled').checked,style:document.querySelector('[name=style]:checked').value,reward:document.querySelector('[name=reward]:checked').value,buttons:document.querySelector('[name=buttons]:checked').value,tracker:document.querySelector('[name=tracker]:checked').value,background:document.querySelector('[name=background]:checked').value,horizon:Number($('horizon').value),rounds1:num('rounds-1'),rounds2:num('rounds-2'),priorCount:Number($('prior-count').value),binomN:num('binom-n'),binomMin:num('binom-min'),pGood:num('p-good'),pNeutral:num('p-neutral'),pBad:num('p-bad'),park1,park2,parkSwap:$('park-swap').checked,manualEnabled:$('manual-enabled').checked,manualText:$('manual-values').value,manualPriorText:$('manual-prior').value,seed:$('seed').value,speed:Number($('speed').value)};
   }
   // The studio's three world cards (a bar per value), the condition summary, and which park looks like what.
   function updateCharts() {
@@ -79,12 +80,26 @@
   }
   // Pip's voice: the first three screens and the "which has more points?" question each have a recorded line, played on arrival (once per visit, not on re-renders) and stopped on leaving.
   // The example eggs: "Let's practice opening Easter eggs…" on the first one, and each revealed value says its points.
-  // A value with two takes uses them in turn (first 10 → "ten points", second 10 → "ten points 2", and round again).
-  const POINT_TAKES={2:['p2'],4:['p4'],6:['p6a','p6b'],10:['p10a','p10b']};
+  // A value with two takes uses them in turn (first 10 → "ten points", second 10 → "ten points 2", and round again). 5 has no recording.
+  const POINT_TAKES={1:['p1'],2:['p2c','p2'],3:['p3'],4:['p4'],6:['p6a','p6b'],7:['p7'],8:['p8'],9:['p9'],10:['p10a','p10b']};
   // Tutorial steps with a line of their own.
-  const STEP_VOICE={demo:'demo',pass:'trypass',keep:'trykeep',lastOpen:'lastone'};
+  const STEP_VOICE={demo:'demo',basket:'basket',nextOpen:'opennext',pass:'trypass',keep:'trykeep',lastOpen:'lastone'};
+  // Recordings named after what Pip says.
+  const said=line=>'sound/'+encodeURIComponent(line)+'.mp3';
   const VOICE={trypass:'sound/lets%20try%20passing.mp3',trykeep:'sound/now%20lets%20try%20keeping.mp3',lastone:'sound/what%20if%20we%20keep%20passing.mp3',demo:'sound/The%20eggs%20come%20one%20after%20another%20in%20a%20line.mp3',keepgoing:'sound/lets%20keep%20going.mp3',practice:'sound/lets%20practice%20opening%20eggs.mp3',p2:'sound/two%20points.mp3',p4:'sound/four%20points.mp3',p6a:'sound/six%20points%201.mp3',p6b:'sound/six%20points%202.mp3',p10a:'sound/ten%20points.mp3',p10b:'sound/ten%20points%202.mp3',
-    hello:'sound/hi%20im%20pip%20carrot.mp3',tale:'sound/i%20can%20use%20those%20points.mp3',welcome:'sound/hi_im_pip.mp3',story:'sound/lets_hunt_for_poins.mp3',catalog:'sound/Each%20egg%20has%20one%20reward.mp3',compare:'sound/which%20has%20more%20points%3F.mp3'};
+    hello:'sound/hi%20im%20pip%20carrot.mp3',tale:'sound/i%20can%20use%20those%20points.mp3',welcome:'sound/hi_im_pip.mp3',story:'sound/lets_hunt_for_poins.mp3',catalog:'sound/Each%20egg%20has%20one%20reward.mp3',compare:'sound/which%20has%20more%20points%3F.mp3',
+    basket:said('See this basket? We\'re going to fill it with points! Every time you choose to keep an egg, the points inside that egg go into our basket. Then we move on to the next basket!'),
+    fiveeggs:said('Here are five eggs! You can keep one of them. Let\'s open them one by one.'),opennext:said('Let\'s open the next egg'),
+    askchoice:said('Do you want to keep this egg or open the next one?'),skiplast:said('Lets skip that one, last egg coming up'),lastkeep:said('this is our last egg so we have to keep it'),
+    round1:said('lets begin round 1'),round2:said('Round 2'),round3:said('Round 3'),round4:said('Round 4'),round5last:said('round 5 this is the last'),
+    more2:said('There are more eggs in this park! Let\'s continue and fill up basket number two!'),morenext:said('There are more eggs in this park! Let\'s continue and fill up the next basket!'),
+    keepfirst:said('Alright! Let\'s add those points to our basket and move on to the next one!'),passfirst:said('Alright! Let\'s leave this egg behind and see what\'s inside the next one!'),
+    anotherpark:said('lets go to another park'),nextpark:said('We\'re at our next park! Let\'s collect some more points!'),carrot:said('We made it to my carrot! Thank you for helping me!'),
+    p1:said('Oh no, only one point!'),p2c:said('Two points!'),p3:said('Three points! Not bad.'),p7:said('Seven points! Not bad!'),p8:said('Great! You got eight points!'),p9:said('9 points!'),
+    seenext:said('Let’s open the next egg and see what’s inside!'),
+    wrong:said('Not quite! Try again.'),right1:said('That’s right! This reward has 10 points. It has more points than the other one!'),right2:said('You got it! This reward has 7 points, which is more than the other one!'),
+    atleast1:said('All eggs have at least one point.'),five:said('But they can also have five points.'),ten:said('And even up to ten points.'),between:said('And anything inbetween!'),
+    greatjob:said('Great job! Now you know how to play! There are lots of eggs waiting for us to discover. Remember, our goal is to collect as many points as we can. Are you ready? Let’s head to our first park!')};
   // How wide Pip's mouth opens through each line: loudness every 40 ms (0 = closed, 9 = wide), measured from the recordings with ffmpeg.
   // A clip without one gets a generic chatter.
   const LIPS={
@@ -105,22 +120,56 @@
     welcome:'0029988621100000000398870389510010000000',
     story:'0279530002127842120793019866641000000000000000039851377421784244365985000021977620029641006521100010000000000499517856632344100048831597751039622787687567870169884209725950296421000000000',
     catalog:'00998603320895234438588843666997667896568532344341196684226987400073206876764598866664000598620112876664014841000000000000000',
-    compare:'0479811321698579788838998215998872001067310000000000000000013882117965431000000000058878777773495011551100000000'
+    compare:'0479811321698579788838998215998872001067310000000000000000013882117965431000000000058878777773495011551100000000',
+    basket:'001148763774233675540126872110000000000004788646777548610001777754132487520004677766410000000000000000000008764787314777776677405577775205720044777227654332234620000000477205777763047776200176677537643454446646202468777777377777742765650106420010000000000024687777775000002666555787876777666367377677776402003266643012531',
+    fiveeggs:'0007877777763000077777776330577632000100010000000068864877446774035677777642541000000000000000587760017774277777777764234677777657777755764311',
+    opennext:'04787600577507778777661310764320011',
+    askchoice:'0567878767664275005477520587014677766430000007777777620785076787676021155431',
+    skiplast:'0047760001114773007652044332234200000000000036787730076777665300358778777776002',
+    lastkeep:'0066874277477777777777774103057776410230000000117877668775234676322376054777138520021',
+    round1:'00587760030586468743210100000000000000555877620000100067633433677777777665677753111',
+    round2:'00368877777863006578775421',round3:'0057887777776300268877531',round4:'00578877777541007877432201',
+    round5last:'0047877776642128775421110001000000000000017873476118766667677741116777777777786306632045764310023',
+    more2:'0167877777888877666400577765665477777751205676667642034100000000000777501247775148777653210000577420017767774001137777221772067677685004476677521',
+    morenext:'03777777788887777610577765554487767732105776667631033100000000006887202077752487765322100068750007767750007666677602124377654012530011',
+    anotherpark:'007876012477746678777758612486565200042',
+    keepfirst:'0067787876665001100000000377761040576643677741005776410377766407777601267721120455444567876777663866767513106632',
+    passfirst:'00088787777666775202200000000008773002777775468712057765458757775423232300058862111776477106776106656644767777503116776421',
+    nextpark:'0477777776877777623100477677520240000000007765002357676000177777877402575311',
+    carrot:'0058888888887767758752037767774004577776776411220000000000000007777754488626776687760676666665541',
+    p1:'0177888989998988889999875532000079988999988888888971457875421003310000000000',
+    p2c:'02589995049888875200000000000',
+    p3:'00027798886049887686310111130000057788750089765785323100000',
+    p7:'000222397748998548987778731011130000007888764039865677432000000',
+    p8:'03679986777402330000000789966987100068965350059876784000001000000',
+    p9:'0588998888887854589777786101211100000000',
+    seenext:'008987026985088888988983421185447764100489862222376778860398962298656873302000000',
+    wrong:'069997752064288975432443200000000055878888689743311000000',
+    right1:'068878524789888887622300000000008986352888889888785987100055298888841874320002110000000000697998648999999887035866753208888998771888864200000000',
+    right2:'25799775299888788530220000000006898735488888777877688710111288768886147521000000000397698678889978887788897877788875321000000',
+    atleast1:'00999898744875567751134898596288986313457789888872328741000232000000',
+    five:'00985897499721998852388656567875221107988999740037874200001211000000',
+    ten:'0599740899969888500389300043389999975587542000111100000',
+    between:'0078876500048888996399789988794438997542100000000',
+    greatjob:'01799878640469876788752121000000079988888999878899987887248967788621000000000000029888899989898630239868877555367998638762588887204958721279753421000000000007989888867400000000000998887559888767840860385479887103058648999888878884318876412873487257875421000000000000058877789979887100000000000898641288874288865502225988722237974220013000000'
   };
   const voices=Object.fromEntries(Object.entries(VOICE).map(([key,src])=>{const clip=new Audio(src);clip.preload='auto';return [key,clip];}));
   // Mute is remembered in this browser, across resets and reloads.
   const MUTE_KEY='wonderwood-muted';
   let muted=(()=>{try{return localStorage.getItem(MUTE_KEY)==='1';}catch{return false;}})(), voiceKey=null, voiceBlocked=false;
-  // After the first example's points, Pip adds "Let's keep going and see what's inside the other eggs!".
+  // After the first example's points, Pip adds "Let's keep going and see what's inside the other eggs!", and after the
+  // points of each later one but the last, "Let's open the next egg and see what's inside!".
   function priorVoice() {
     const i=session.priorIndex, v=session.prior[i];
     if(!session.revealed)return i===0?'practice':null;
     const takes=POINT_TAKES[v], said=takes?takes[session.prior.slice(0,i).filter(x=>x===v).length%takes.length]:null;
-    return i===0?[said,'keepgoing'].filter(Boolean).join('+'):said;
+    return [said,i===0?'keepgoing':i<session.prior.length-1?'seenext':null].filter(Boolean).join('+');
   }
   // A line can be several recordings in a row (keys joined by "+"); each starts when the one before ends.
-  // Pip waits a beat before he speaks, so a screen (or a reveal's sparkle) can land first.
-  let voiceLine=null, voiceQueue=[], voiceTimer=0;
+  // Pip waits a beat before he speaks, so a screen (or a reveal's sparkle) can land first, and there is always about a second
+  // of quiet between one recording and the next (VOICE_GAP), whether they belong to one line or to two screens.
+  const VOICE_GAP=1000;
+  let voiceLine=null, voiceQueue=[], voiceTimer=0, voiceEndedAt=-Infinity;
   function narrate(line, delay=450) {
     if(line===voiceLine)return;
     if(voiceKey)voices[voiceKey].pause();
@@ -128,12 +177,62 @@
     voiceLine=line;voiceBlocked=false;
     const keys=line?line.split('+'):[];
     voiceKey=keys.shift()||null;voiceQueue=keys;
-    if(voiceKey){const key=voiceKey;voices[key].currentTime=0;voiceTimer=setTimeout(()=>{if(voiceKey===key)speak();},delay);}
+    if(voiceKey){const key=voiceKey;voices[key].currentTime=0;voiceTimer=setTimeout(()=>{if(voiceKey===key)speak();},Math.max(delay,voiceEndedAt+VOICE_GAP-performance.now()));}
   }
   Object.values(voices).forEach(clip=>clip.addEventListener('ended',()=>{
-    if(voices[voiceKey]!==clip||!voiceQueue.length)return;
-    voiceKey=voiceQueue.shift();voices[voiceKey].currentTime=0;speak();
+    if(voices[voiceKey]!==clip)return;
+    voiceEndedAt=performance.now();
+    if(!voiceQueue.length)return;
+    const line=voiceLine;
+    voiceTimer=setTimeout(()=>{if(voiceLine!==line)return;voiceKey=voiceQueue.shift();voices[voiceKey].currentTime=0;speak();},VOICE_GAP);
   }));
+  // A line said in the middle of a screen (not on arrival); it is said again even if it was the last thing he said.
+  function say(line) {voiceLine=null;narrate(line);}
+  // What Pip says on the screen being shown. In the parks he speaks only between choices: each round's card ("Let's begin
+  // round 1!", "Round 2!", …), the first egg of the game ("Do you want to keep this egg or open the next one?"), the child's
+  // first pass and first keep in the game ("Alright! Let's leave this egg behind…" / "Alright! Let's add those points to our
+  // basket…"), and the end of a round ("Let's skip that one, last egg coming up!", then "This is our last egg, so we have to
+  // keep it.").
+  function lineFor() {
+    const s=session, c=s.config, p=s.phase, step=s.tutorialStep;
+    if(p==='welcome')return c.journey?'hello':c.onboarding?'welcome':null;
+    if(p==='tale'||p==='story'||p==='catalog')return p;
+    if(p==='prior')return priorVoice();
+    // Practice is over: "Great job! Now you know how to play! …Let's head to our first park!"
+    if(p==='gate')return c.onboarding?'greatjob':null;
+    if(p==='tutorial'){
+      if(['compare','compareClose'].includes(step))return 'compare';
+      if(step==='compareCorrect')return 'right1';
+      if(step==='compareCloseCorrect')return 'right2';
+      // "Here are five eggs!" only when there are five.
+      if(step==='eggs')return Math.max(3,c.horizon)===5?'fiveeggs':null;
+      return STEP_VOICE[step]||null;
+    }
+    const decisions=s.events.filter(e=>e.event==='decision'), first=action=>{const own=decisions.filter(d=>d.action===action);return own.length===1&&decisions.at(-1)===own[0];};
+    // (Not after the game's very last keep: there is no next one.)
+    if(p==='complete')return null;
+    if(p==='roundEnd')return first('keep')?'keepfirst':null;
+    if(p!=='game')return null;
+    const last=s.index===c.horizon-1;
+    if(!s.revealed)return roundIntro&&s.index===0?roundLine():first('pass')?'passfirst':last&&s.index>0?'skiplast':null;
+    return last?'lastkeep':s.round===0&&s.index===0?'askchoice':null;
+  }
+  // Resolves once Pip has finished what he is saying, so the next line never cuts him off.
+  const quiet=()=>new Promise(ok=>afterVoice(0,()=>true,ok));
+  // A round's card: "Let's begin round 1!", "Round 2!" to "Round 4!" and, in a park of five rounds, "Round 5, this is the last one!".
+  function roundLine() {
+    const k=session.roundInPark()+1, rounds=session.config.parks[session.park()].rounds;
+    return k===1?'round1':k<5?'round'+k:k===5&&rounds===5?'round5last':null;
+  }
+  // Runs go() once `ms` have passed and Pip has finished talking (at most 15 s on the voice, in case the sound stalls),
+  // unless alive() has turned false by then.
+  function afterVoice(ms, alive, go) {
+    const t0=performance.now(), check=setInterval(()=>{
+      if(!alive()){clearInterval(check);return;}
+      const since=performance.now()-t0;
+      if(since>=window.WonderwoodPace.ms(ms)&&(voiceSettled()||since>15000)){clearInterval(check);go();}
+    },100);
+  }
   // Whether Pip has finished what he is saying (or isn't going to say it: muted, voice off, or blocked by the browser).
   function voiceSettled() {
     const clip=voiceKey&&voices[voiceKey];
@@ -142,7 +241,8 @@
   // Screens that need nothing from the child move on by themselves: once their animation has played (call the returned
   // function), Pip has finished his line, the screen has been up for at least `min` ms, and a short `hold` has passed.
   // (Never more than 12 s on the voice, in case the sound stalls.) On the very first screen, if the browser has blocked
-  // Pip's voice because nobody has tapped the page yet, a big ▶ waits for that first tap, and the screen restarts with sound.
+  // Pip's voice because nobody has tapped the page yet, the screen keeps playing silently (no button) until the first tap
+  // anywhere, then starts again with sound.
   let screen=0;
   // A little slower everywhere: every pause before moving on is a quarter longer than it used to be.
   const PACE=1.25;
@@ -151,7 +251,7 @@
     const mine=screen, t0=performance.now();let since=null,asked=false;
     const check=setInterval(()=>{
       if(mine!==screen){clearInterval(check);return;}
-      if(firstTap&&voiceBlocked&&!muted&&$('voice-enabled').checked){if(!asked){asked=true;pointAt(action('▶',()=>{},'gold','start-action'),'above');}return;}
+      if(firstTap&&voiceBlocked&&!muted&&$('voice-enabled').checked){asked=true;return;}
       if(asked){clearInterval(check);render(true);return;}
       if(since===null)return;
       const now=performance.now();
@@ -330,14 +430,32 @@
   }
   // An animated hand that taps where Pip wants the child to try next. It points up from below an object, or down onto a button.
   // The pointed-at button bobs and glows in time with the tapping hand.
-  function pointAt(target, from='below') {
+  // now: point even while it's locked (Pip naming the buttons as he talks).
+  function pointAt(target, from='below', now=false) {
     // A button or the egg/chest that is still locked (Pip is talking) gets the hand once it unlocks.
-    if(target&&!gateOpen&&(target.id==='object'||target.closest('#actions'))){pendingPoint={target,from};return;}
+    if(target&&!now&&!gateOpen&&(target.id==='object'||target.closest('#actions'))){pendingPoint={target,from};return;}
     document.querySelectorAll('.hinted').forEach(e=>e.classList.remove('hinted'));
     if(target?.classList.contains('button'))target.classList.add('hinted');
     pointing=target?{target,from}:null;
     $('tap-hint').hidden=!target;
     if(target){$('tap-hint').dataset.from=from;placePointer();}
+  }
+  // Runs each [seconds, action] cue as Pip's line `key` reaches it (on the clock when he isn't going to say it); stops when the
+  // screen changes.
+  function pointAlong(key,cues) {
+    const at=whenVoice(key);
+    for(const [t,run] of cues)at(t).then(run);
+  }
+  // How far into his line `key` Pip is, as at(seconds): a promise that resolves once he gets there (on the clock from when he
+  // would have started, when he isn't going to say it). Never resolves once the screen has changed.
+  function whenVoice(key) {
+    const mine=screen;let since=null;
+    const now=()=>{
+      const v=voiceTime(key);
+      if(v===Infinity||v>0)return v;
+      return voiceSettled()?((since??=performance.now()),(performance.now()-since)/1000):-1;
+    };
+    return t=>new Promise(ok=>(function tick(){if(mine!==screen)return;if(now()>=t)ok();else requestAnimationFrame(tick);})());
   }
   function placePointer() {
     if(!pointing)return;
@@ -349,7 +467,10 @@
   new ResizeObserver(placePointer).observe($('game-card'));
   // If nothing is tapped for 3 seconds, the hand points at the one thing to do next: a lone button, or a closed egg/chest.
   // It never points at Keep or Pass, or at an answer, so it can't steer a choice. Each appearance is logged.
-  let idleTarget=null, idleSince=Date.now(), idleHint=false;
+  // On a practice egg with more to come, Pip waits a little longer and says "Let's open the next egg" as the hand appears
+  // (once per egg).
+  let idleTarget=null, idleSince=Date.now(), idleHint=false, nudged=null;
+  const nudgeEgg=()=>session.phase==='prior'&&session.revealed&&session.priorIndex<session.prior.length-1;
   function idleCandidate() {
     if(busy||$('reveal-area').querySelector('[data-answer]'))return null;
     const buttons=[...$('actions').querySelectorAll('button')].filter(b=>!b.disabled&&!b.classList.contains('waiting')&&!b.classList.contains('locked'));
@@ -361,12 +482,16 @@
   setInterval(()=>{
     const next=idleCandidate();
     if(next?.target!==idleTarget){idleTarget=next?.target||null;idleSince=Date.now();if(idleHint){idleHint=false;pointAt(null);}return;}
-    if(next&&!pointing&&Date.now()-idleSince>=3000){idleHint=true;pointAt(next.target,next.from);session.log('idle_hint',{phase:session.phase,target:next.target.id||'object'});}
+    const nudge=nudgeEgg()&&nudged!==next?.target;
+    if(next&&!pointing&&Date.now()-idleSince>=(nudge?4500:3000)){
+      idleHint=true;pointAt(next.target,next.from);session.log('idle_hint',{phase:session.phase,target:next.target.id||'object'});
+      if(nudge){nudged=next.target;say('opennext');}
+    }
   },250);
   const interacted=()=>{idleSince=Date.now();if(idleHint){idleHint=false;pointAt(null);}};
   ['pointerdown','keydown'].forEach(type=>document.addEventListener(type,interacted,true));
   // Prizes are overlaid on the stage, so changes inside one (like a points count) never change the height.
-  new MutationObserver(records=>{if(records.some(r=>!(r.target.parentElement||r.target).closest('.prize')))fitScene();}).observe($('scene'),{childList:true,subtree:true,characterData:true,attributeFilter:['hidden']});
+  new MutationObserver(records=>{if(records.some(r=>!(r.target.parentElement||r.target).closest('.prize,.side-basket')))fitScene();}).observe($('scene'),{childList:true,subtree:true,characterData:true,attributeFilter:['hidden']});
   new ResizeObserver(fitScene).observe($('scene'));
   if(document.fonts)document.fonts.ready.then(fitScene);
   function renderSequence(opened=false) {
@@ -378,7 +503,7 @@
     else if(s.phase==='tutorial') {
       // Practice uses a line as long as the real game's (at least three), so the last practice object is the real last one.
       const total=Math.max(3,c.horizon);
-      const states={demo:[-1,false],open:[0,false],pass:[0,true],gone:[1,false],nextOpen:[1,false],keep:[1,true],kept:[1,true,true],lastOpen:[total-1,false],lastKept:[total-1,true,true]};
+      const states={demo:[-1,false],eggs:[-1,false],open:[0,false],pass:[0,true],gone:[1,false],nextOpen:[1,false],keep:[1,true],kept:[1,true,true],lastOpen:[total-1,false],lastKept:[total-1,true,true]};
       const state=states[s.tutorialStep];
       if(state)options={total,index:state[0],opened:state[1]||opened,ended:!!state[2]};
     }
@@ -419,24 +544,16 @@
     }
     burst();
   }
-  // The gate's and the trip's one button: a big gold Play that waits, hidden, until the scene has played.
-  // Pressing it flies the camera through the park's open gate, then the round starts.
-  function playButton(go,gate=()=>null) {
-    const b=action('▶  Play!',async()=>{
-      if(b.classList.contains('spent'))return;
-      b.classList.add('spent','chosen');b.disabled=true;playSound('start');
-      await P.zoomThrough(gate());
-      if(b.isConnected&&go()){roundIntro=true;render(true);}
-    },'gold','play-action');
-    b.classList.add('play-action','waiting');
-    return b;
+  // Once a park's gate has opened (and Pip has finished talking), we walk in through it by ourselves (the camera flies
+  // through the open gate) and the round starts (go). Call the returned function when the gate is open.
+  function walkIn(go,gate) {
+    return autoNext(async()=>{const g=gate();if(!g?.isConnected)return;playSound('start');await P.zoomThrough(g);if(g.isConnected&&go()){roundIntro=true;render(true);}},{hold:300});
   }
-  function showButton(b) {b.classList.remove('waiting');b.classList.add('appearing');}
   function render(focus=false) {
     const c=session.config, p=session.phase, noun=c.style==='egg'?'egg':'chest', plural=noun==='egg'?'eggs':'chests', Noun=noun==='egg'?'Egg':'Chest', points=c.reward==='points';
     screen++;gateOpen=false;gateUntil=0;pendingPoint=null;
     const leaving=takeLeaving();
-    narrate(p==='welcome'?(c.journey?'hello':c.onboarding?'welcome':null):p==='tale'?'tale':p==='prior'?priorVoice():p==='tutorial'&&STEP_VOICE[session.tutorialStep]?STEP_VOICE[session.tutorialStep]:['story','catalog'].includes(p)?p:p==='tutorial'&&['compare','compareClose'].includes(session.tutorialStep)?'compare':null,p==='prior'&&session.revealed?1100:450);pointAt(null);
+    narrate(lineFor(),p==='prior'&&session.revealed?1100:450);pointAt(null);
     $('reveal-area').classList.remove('count-along');
     $('guide-avatar').getAnimations().forEach(a=>a.cancel());$('guide-avatar').style.transform='';$('guide-avatar').querySelector('.pip')?.classList.remove('pip-wave');
     const guided=['story','catalog','tutorial'].includes(p);
@@ -453,6 +570,7 @@
     $('progress').replaceChildren();$('progress').classList.remove('object-track');
     $('progress').removeAttribute('aria-label');$('progress').removeAttribute('role');
     updateScore();
+    const basket=basketFor();sideBasket(...(basket||[]));
     if (guided) {
       onboarding.render();
     } else if (p==='tale') {
@@ -507,39 +625,41 @@
           if(c.buttons==='words'){const b=action('Keeping it…',()=>{},'gold'); b.disabled=true;}
           else choice('keep',()=>{},{disabled:true}).classList.add('keeping');
           choice('pass',()=>{},{disabled:true});
+          // Once Pip has said "This is our last egg, so we have to keep it", it is kept.
           const token=generation;
-          setTimeout(()=>{if(token===generation&&session.phase==='game'&&session.revealed) choose('forced_keep');},reduced.matches?350:1200+settle);
+          afterVoice(reduced.matches?350:1200+settle,()=>token===generation&&session.phase==='game'&&session.revealed,()=>choose('forced_keep'));
         } else {
-          choice('keep',()=>choose('keep'),{label:points?`✓  Keep ${v} ${v===1?'point':'points'}`:undefined});
-          choice('pass',()=>choose('pass'));
+          const keep=choice('keep',()=>choose('keep'),{label:points?`✓  Keep ${v} ${v===1?'point':'points'}`:undefined}), pass=choice('pass',()=>choose('pass'));
+          // "Do you want to keep this egg (0.55) or open the next one? (1.75)": the hand points at Keep, then at Pass, then goes.
+          if(lineFor()==='askchoice')pointAlong('askchoice',[[.55,()=>pointAt(keep,'above',true)],[1.75,()=>pointAt(pass,'above',true)],[3.3,()=>pointAt(null)]]);
         }
       }
     } else if (p==='gate') {
       // Practice is over. The practice medal pops onto the first park's gate, the doors swing open, the whole game turns into
-      // the park, and the scoreboard drops in. The child starts the real game with the big Play button.
+      // the park, and the scoreboard drops in. Then we walk in through the gate by ourselves and round 1 starts.
       const look=c.parks[0].look;
       setCopy('Practice done!','','','');
       $('reveal-area').innerHTML=P.gateScene(look,c.style);
-      const play=playButton(()=>session.beginGame(),()=>$('reveal-area').querySelector('.park-gate'));
-      P.playGate($('reveal-area').querySelector('.gate-scene'),{sfx:playSound,onOpen:()=>{enterPark(0);setCopy('Time to play!','','','');},ready:()=>showButton(play)});
+      const go=walkIn(()=>session.beginGame(),()=>$('reveal-area').querySelector('.park-gate'));
+      // "Great job! (0) Now you know how to play! (1.3) There are lots of eggs waiting for us to discover. (3.2) Remember, our
+      // goal is to collect as many points as we can. (6.3–10.2) Are you ready? (10.7) Let's head to our first park! (11.7)"
+      const moments={badge:2.9,eggs:3.25,points:7.2,ready:10.7,open:11.7}, line=whenVoice('greatjob');
+      P.playGate($('reveal-area').querySelector('.gate-scene'),{sfx:playSound,onOpen:()=>{enterPark(0);setCopy('Time to play!','','','');},ready:go,at:lineFor()==='greatjob'?name=>line(moments[name]):null});
     } else if (p==='travel') {
-      // Park 1 is done: Pip hops down the path to the second park, whose gate opens onto its own eggs.
+      // Park 1 is done: Pip hops down the path to the second park, whose gate opens onto its own eggs ("We're at our next park!
+      // Let's collect some more points!"). Then we walk in through the open gate by ourselves and the round starts.
       const [from,to]=c.parks.map(x=>x.look);
       setCopy('Off to a new park!','','','');
       $('reveal-area').replaceChildren();
       $('game-card').insertAdjacentHTML('beforeend',P.travelScene(from,to,c.style));
       const world=$('game-card').querySelector('.travel-world');
-      const play=playButton(()=>session.beginRound(),()=>world.querySelector('.tw-gate.to'));
-      P.playTravel(world,{sfx:playSound,onArrive:()=>{enterPark(1);setCopy('A new park!','','','');},ready:()=>showButton(play)});
+      const go=walkIn(()=>session.beginRound(),()=>world.querySelector('.tw-gate.to'));
+      P.playTravel(world,{sfx:playSound,onArrive:()=>{enterPark(1);setCopy('A new park!','','','');narrate('nextpark');},ready:go});
     } else if (p==='roundEnd') {
-      const won=session.collected.at(-1), newPark=c.rounds2>0&&session.round+1===c.rounds1;
-      const next=action(newPark?'Next park  →':'Next round  →',()=>{if(session.beginRound()){roundIntro=session.phase==='game';render(true);}},'gold');
+      // Nothing to tap: once the kept points are in the basket (and Pip has hopped along his path), the next round or the trip
+      // to the next park starts by itself (roundOver).
       if(c.journey&&journeyShown===session.round)journeyStill();
-      else {
-        setCopy('It’s yours!','','','');
-        showPrize(won.value);
-        if(c.journey)next.classList.add('waiting');
-      }
+      else {setCopy('It’s yours!','','','');showPrize(session.collected.at(-1).value);}
     } else if (p==='complete') {
       if(c.journey){
         const won=session.collected.at(-1);
@@ -560,8 +680,9 @@
     gate();
   }
   // Moving on to the next egg/chest (examples, practice, game): instead of a hard cut, the opened one slides away to the left
-  // as the line moves on, its stars lifting off first, while the next one rolls in from the right, hops, lands with a squash
-  // and a puff, and settles; the row at the top then pops its new current egg. Nothing can be pressed until it has landed.
+  // as the line moves on, its stars lifting off first, while the next one comes down from the row at the top (never from the
+  // right, where the round's basket stands), lands with a squash and a puff, and settles; the row then pops its new current
+  // egg. Nothing can be pressed until it has landed.
   let shownSession=null, arrival=0, rollIn=false, roundIntro=false;
   // A new round: the park's baskets come up big in the middle (this round's empty one bounces), then shrink into the badge,
   // and the round's first egg rolls in. The row of eggs at the top fills up again at the same time. Returns how long it takes.
@@ -598,15 +719,15 @@
     box.querySelectorAll('.points-stars,.treasure-ring,.value-tag,.passed-label,.practice-kept').forEach(e=>e.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(-26px) scale(.9)'}],{duration:240,easing:'ease-in',fill:'forwards'}));
     const out=box.animate([{transform:'none',opacity:1},{transform:`translateX(${-w*.6}px) rotate(-12deg) scale(.8)`,opacity:0}],{duration:560,delay:90,easing:'cubic-bezier(.55,0,.8,.35)',fill:'forwards'});
     out.onfinish=out.oncancel=()=>box.remove();
-    // Rolls in (turning as it goes), hops once, lands squashed, wobbles to rest.
-    const d=w*.62;
+    // Drops in from above (turning a little as it falls), lands squashed, bounces once and wobbles to rest.
+    const d=Math.max(area.clientHeight*.8,240);
     object.animate([
-      {transform:`translateX(${d}px) rotate(80deg)`,opacity:0,offset:0},
-      {opacity:1,offset:.12},
-      {transform:`translateX(${d*.3}px) translateY(-34px) rotate(18deg)`,offset:.48},
-      {transform:'translateX(-6px) translateY(0) rotate(-5deg) scale(1.08,.88)',offset:.7},
-      {transform:'translateX(3px) rotate(2deg) scale(.96,1.05)',offset:.84},
-      {transform:'none'}],{duration:dur,delay,easing:'cubic-bezier(.33,.66,.5,1)',fill:'backwards'});
+      {transform:`translateY(${-d}px) rotate(-14deg) scale(.6)`,opacity:0,offset:0,easing:'cubic-bezier(.5,0,.9,.6)'},
+      {opacity:1,offset:.2},
+      {transform:'translateY(0) rotate(4deg) scale(1.1,.86)',offset:.56,easing:'cubic-bezier(.2,.8,.4,1)'},
+      {transform:'translateY(-26px) rotate(-2deg) scale(.96,1.05)',offset:.76,easing:'cubic-bezier(.6,0,.8,.5)'},
+      {transform:'translateY(0) scale(1.04,.95)',offset:.9},
+      {transform:'none'}],{duration:dur,delay,fill:'backwards'});
     area.querySelectorAll('.spark').forEach((e,k)=>e.animate([{opacity:0},{opacity:0,offset:.7},{opacity:1}],{duration:delay+dur+200+k*90,fill:'backwards'}));
     playSound('roll');
     const token=screen;
@@ -616,7 +737,7 @@
       art.puff(host,x,y,r.width*.9);
       for(const side of [-1,1])for(let k=0;k<3;k++)art.sparkle(host,x+side*r.width*.25,y,{size:10+Math.random()*6,dx:side*(30+k*22),dy:-8-Math.random()*14,dur:480,delay:k*40});
       playSound('land');
-    },delay+dur*.7);
+    },delay+dur*.56);
     $('progress').querySelector('.is-current')?.animate([{transform:'scale(1)'},{transform:'scale(1.22)'},{transform:'scale(.95)'},{transform:'scale(1)'}],{duration:480,delay:delay+dur*.6,easing:'ease-out'});
     return delay+dur;
   }
@@ -711,57 +832,129 @@
   function storyScreen(play, key, ready) {
     play($('reveal-area').querySelector('.journey'),{voice:()=>voiceTime(key),sfx:playSound,style:session.config.style,ready});
   }
-  // Pip's carrot journey between rounds (studio switch): once the kept prize's stars are in the score, the scene cuts to the
-  // meadow path. One star per point kept flies from the scoreboard onto the next stone, lighting it, and Pip hops onto it,
-  // starting from where the earlier rounds took him. The score itself doesn't change. Logged as journey_scene.
+  // Pip's carrot journey between rounds (studio switch): once the kept points are in the basket, the scene cuts to the meadow
+  // path. One star per point kept flies from the scoreboard onto the next stone, lighting it, and Pip hops onto it, starting
+  // from where the earlier rounds took him. The score itself doesn't change. At the end of the first park, the second park's
+  // gate appears on the path just ahead of him, its colours spread over the land beyond, and he hops in through it before the
+  // trip there; at the very end he bounds the rest of the way to his carrot. Logged as journey_scene.
   let journeyShown=-1;
   // One stone per point a round can give at most (min + n: 10 with the default worlds), across both parks.
   const pathSteps=()=>session.config.rounds*session.config.maxValue;
-  function journeyCopy(won) {
-    const total=session.total(), steps=pathSteps();
-    if(session.phase==='complete')setCopy(total>=steps?'Pip got his carrot!':'What a lovely adventure!','','','');
-    else setCopy('Pip hops closer!','','','');
+  // Once the second park has been reached, the path goes through its gate right after the points kept in the first park.
+  // nextPark: the end of the first park, where the gate is about to appear.
+  function pathMap(nextPark=false) {
+    const c=session.config, looks=c.parks.map(x=>x.look);
+    if(!c.rounds2||!(nextPark||session.park()===1))return journey(pathSteps());
+    const split=session.collected.filter(x=>x.park===1).reduce((sum,x)=>sum+x.value,0);
+    return journey(pathSteps(),{split,looks,gate:P.mapGate(looks[1]),pending:nextPark});
+  }
+  function journeyCopy() {
+    setCopy(session.phase==='complete'?'Pip got his carrot!':'Pip hops closer!','','','');
   }
   function journeyStill() {
-    journeyCopy(session.collected.at(-1));
-    $('reveal-area').innerHTML=journey(pathSteps());
-    journeyControls($('reveal-area').querySelector('.journey')).set(session.total());
+    journeyCopy();
+    $('reveal-area').innerHTML=pathMap();
+    const trip=journeyControls($('reveal-area').querySelector('.journey'));
+    if(session.phase==='complete'){trip.set(trip.steps);trip.light(session.total());}else trip.set(session.total());
   }
-  function cutToJourney(delay) {
-    const token=generation, round=session.round, phase=session.phase, won=session.collected.at(-1), to=session.total(), from=to-won.value;
-    setTimeout(async()=>{
-      if(token!==generation||session.phase!==phase||session.round!==round||journeyShown===round)return;
-      journeyShown=round;session.log('journey_scene',{from,to,steps:pathSteps(),final:phase==='complete'});
-      journeyCopy(won);
-      $('reveal-area').innerHTML=journey(pathSteps());
-      const root=$('reveal-area').querySelector('.journey'), trip=journeyControls(root), start=Math.max(from,to-30);
-      trip.set(start);
-      const reveal=()=>$('actions').querySelectorAll('.waiting').forEach(b=>{b.classList.remove('waiting');b.classList.add('appearing');});
-      if(reduced.matches){trip.set(to);reveal();return;}
-      await wait(600);
-      const card=$('game-card'), icon=$('score').querySelector('i');
-      const toStone=step=>new Promise(done=>{
-        const c=card.getBoundingClientRect(), b=icon.getBoundingClientRect(), t=trip.screen(step);
-        const x0=b.left+b.width/2-c.left, y0=b.top+b.height/2-c.top, x1=t.x-c.left, y1=t.y-c.top;
-        const star=document.createElement('span');star.className='fly-star';star.innerHTML=starArt;card.append(star);
-        $('score').animate([{transform:'scale(1.15)'},{transform:'scale(1)'}],{duration:220,easing:'ease-out'});
-        window.WonderwoodArt.trail(star,card,520,14);
-        const flight=star.animate([{transform:`translate(${x0}px,${y0}px) scale(.7)`},{transform:`translate(${(x0+x1)/2}px,${Math.min(y0,y1)-70}px) scale(1.3)`,offset:.45},{transform:`translate(${x1}px,${y1}px) scale(.8)`}],{duration:580,easing:'cubic-bezier(.4,0,.6,1)'});
-        flight.onfinish=flight.oncancel=()=>{star.remove();done();};
-      });
-      // Stars leave the board one after another; each stone lights when its star lands, and Pip hops on in order.
-      const landed=Array.from({length:to-start},(_,i)=>wait(i*420).then(()=>root.isConnected&&toStone(start+i+1)).then(()=>{if(root.isConnected){trip.light(Math.max(trip.at,start+i+1));playSound('coin',i+1);}}));
-      for(let k=start;k<to&&root.isConnected;k++){await landed[k-start];await trip.hop();}
-      if(root.isConnected&&phase==='complete'){trip.who.querySelector('.pip').classList.add('pip-wave');if(to>=trip.steps)burst();}
-      await wait(300);if(token===generation)reveal();
-    },delay);
+  async function journeyScene(nextPark) {
+    const round=session.round, phase=session.phase, won=session.collected.at(-1), to=session.total(), from=to-won.value;
+    journeyShown=round;session.log('journey_scene',{from,to,steps:pathSteps(),final:phase==='complete',nextPark});
+    journeyCopy();sideBasket(null);
+    $('reveal-area').innerHTML=pathMap(nextPark);
+    const root=$('reveal-area').querySelector('.journey'), trip=journeyControls(root), start=Math.max(from,to-30);
+    trip.set(start);
+    if(reduced.matches){trip.set(phase==='complete'?trip.steps:to);trip.light(to);root.classList.add('next-park');if(nextPark)narrate('anotherpark');if(phase==='complete')narrate('carrot');return;}
+    await wait(600);
+    const card=$('game-card'), icon=$('score').querySelector('i');
+    const toStone=step=>new Promise(done=>{
+      const c=card.getBoundingClientRect(), b=icon.getBoundingClientRect(), t=trip.screen(step);
+      const x0=b.left+b.width/2-c.left, y0=b.top+b.height/2-c.top, x1=t.x-c.left, y1=t.y-c.top;
+      const star=document.createElement('span');star.className='fly-star';star.innerHTML=starArt;card.append(star);
+      $('score').animate([{transform:'scale(1.15)'},{transform:'scale(1)'}],{duration:220,easing:'ease-out'});
+      window.WonderwoodArt.trail(star,card,520,14);
+      const flight=star.animate([{transform:`translate(${x0}px,${y0}px) scale(.7)`},{transform:`translate(${(x0+x1)/2}px,${Math.min(y0,y1)-70}px) scale(1.3)`,offset:.45},{transform:`translate(${x1}px,${y1}px) scale(.8)`}],{duration:580,easing:'cubic-bezier(.4,0,.6,1)'});
+      flight.onfinish=flight.oncancel=()=>{star.remove();done();};
+    });
+    // Stars leave the board one after another; each stone lights when its star lands, and Pip hops on in order.
+    const landed=Array.from({length:to-start},(_,i)=>wait(i*420).then(()=>root.isConnected&&toStone(start+i+1)).then(()=>{if(root.isConnected){trip.light(Math.max(trip.at,start+i+1));playSound('coin',i+1);}}));
+    for(let k=start;k<to&&root.isConnected;k++){await landed[k-start];await trip.hop();}
+    if(!root.isConnected)return;
+    await wait(300);
+    if(nextPark)await intoNextPark(root,trip);
+    else if(phase==='complete')await toCarrot(root,trip);
   }
-  // Practice keep: the kept stars arc one by one into the Easter basket and settle inside it; the basket dips with each
-  // one and counts them, then hops when it's full. Returns how long it takes.
-  function fillBasket(value, basket) {
-    const area=$('reveal-area'), host=$('game-card'), count=basket.querySelector('.eb-count');
-    const stars=[...area.querySelectorAll('.points-stars .count-star,.ring-star')], source=area.querySelector('.tag-coin,.prize-icon');
-    if(reduced.matches||!value){for(let k=0;k<value;k++)P.nestStar(basket,k);count.textContent=value;return 0;}
+  // The end of the first park: the second park's gate pops up on the path just ahead of Pip and its colours spread over the
+  // land beyond it. "Let's go to another park!": Pip hops in under the arch and goes through.
+  async function intoNextPark(root,trip) {
+    const host=$('game-card'), gate=root.querySelector('.journey-gate');
+    root.classList.add('next-park');playSound('creak');
+    await wait(450);if(!root.isConnected)return;
+    const [x,y]=window.WonderwoodArt.centre(gate,host);window.WonderwoodArt.burstAt(host,x,y,16,10);playSound('chirp');
+    await quiet();if(!root.isConnected)return;
+    narrate('anotherpark');
+    await wait(900);if(!root.isConnected)return;
+    playSound('hop');await trip.hop({to:trip.at+.5,lit:false,dur:520});
+    await wait(250);if(!root.isConnected)return;
+    playSound('roll');trip.body.animate([{transform:'none'},{transform:'scale(.7)'}],{duration:600,easing:'ease-in',fill:'forwards'});
+    await trip.who.animate([{opacity:1},{opacity:0}],{duration:600,easing:'ease-in',fill:'forwards'}).finished.catch(()=>{});
+  }
+  // The very end: Pip bounds the rest of the way along the path to his carrot in a few big leaps (at most four; the stones he
+  // passes stay unlit: they aren't points), with the camera following him, and the view settles with the carrot fully in
+  // sight. The carrot bounces and sparkles, and he waves. "We made it to my carrot! Thank you for helping me!"
+  async function toCarrot(root,trip) {
+    const leaps=Math.min(4,Math.ceil((trip.steps-trip.at)/(12*(+root.dataset.per||1))));
+    for(let k=leaps;k>0&&root.isConnected;k--){playSound('hop');await trip.hop({to:trip.at+(trip.steps-trip.at)/k,lit:false,dur:720,follow:true});}
+    await trip.settle();
+    if(!root.isConnected)return;
+    await wait(250);
+    const host=$('game-card'), carrot=root.querySelector('.journey-carrot'), [x,y]=window.WonderwoodArt.centre(carrot,host);
+    carrot.animate([{transform:'scale(1)'},{transform:'scale(1.25,.85)'},{transform:'scale(.92,1.12)'},{transform:'scale(1)'}],{duration:700,easing:'ease-out'});
+    window.WonderwoodArt.burstAt(host,x,y,22,12);FX.twinkle(host,x,y,120,160,{count:10});playSound('reveal');burst();
+    trip.who.querySelector('.pip').classList.add('pip-wave');
+    await quiet();if(root.isConnected)narrate('carrot');
+  }
+  // After a keep the game goes on by itself: Pip's path (when it's on), then, once Pip has said what comes next, the next
+  // round ("There are more eggs in this park! Let's continue and fill up basket number two!" or "…the next basket!") or the
+  // trip to the next park ("Let's go to another park!"). After the last round the game simply ends.
+  async function roundOver(delay) {
+    const token=generation, round=session.round, phase=session.phase, c=session.config;
+    const alive=()=>token===generation&&session.round===round&&session.phase===phase;
+    await wait(delay);if(!alive())return;
+    const nextPark=phase==='roundEnd'&&c.rounds2>0&&round+1===c.rounds1;
+    if(c.journey&&journeyShown!==round){await journeyScene(nextPark);if(!alive())return;}
+    if(phase==='complete')return;
+    if(!nextPark||!c.journey){await quiet();if(!alive())return;narrate(nextPark?'anotherpark':session.roundInPark()===0?'more2':'morenext');}
+    afterVoice(900,alive,()=>{if(session.beginRound()){roundIntro=session.phase==='game';render(true);}});
+  }
+  // This round's basket stands at the right of the stage whenever eggs are opened for real choices: in the pretend round
+  // after the Keep/Pass demo and in every round in the parks. Passed eggs roll away to the left, never into it; kept points
+  // land in it. A new key brings in a fresh, empty basket (it hops in); value fills it at once (a screen shown again).
+  // parked: in its place but not shown yet (the basket's introduction flies there).
+  let basketKey=null;
+  function basketFor() {
+    const s=session, step=s.tutorialStep;
+    if(s.phase==='tutorial')return step==='basket'?['t1',0,true]:['eggs','open','pass','gone','nextOpen','keep','kept'].includes(step)?['t1']:['lastOpen','lastKept'].includes(step)?['t2']:null;
+    if(s.phase==='game')return ['g'+s.round];
+    if(['roundEnd','complete'].includes(s.phase)&&journeyShown!==s.round)return ['g'+s.round,s.collected.at(-1).value];
+    return null;
+  }
+  function sideBasket(key=null,value=0,parked=false) {
+    const box=$('side-basket');
+    box.hidden=!key;box.classList.toggle('parked',parked);
+    if(!key||key===basketKey){basketKey=key;return;}
+    basketKey=key;P.fillNest(box.querySelector('.easter-basket'),value);
+    if(!parked&&!reduced.matches)box.animate([{opacity:0,transform:'translateY(40px) scale(.6)'},{opacity:1,transform:'none'}],{duration:600,delay:250,easing:'cubic-bezier(.2,1.4,.4,1)',fill:'backwards'});
+  }
+  // Keep: the kept stars arc one by one into the round's basket and settle inside it; the basket dips with each one and
+  // counts them, then hops when it's full. In the game the scoreboard counts up with it (score). stars: where they fly from
+  // (by default the prize on the stage). Returns how long it takes.
+  function fillBasket(value, basket, {score=false, stars=null}={}) {
+    const area=$('reveal-area'), host=$('game-card'), count=basket.querySelector('.eb-count'), shown=$('score').querySelector('span'), start=session.total()-value;
+    stars||=[...area.querySelectorAll('.points-stars .count-star,.ring-star')];
+    const source=area.querySelector('.tag-coin,.coin-big,.prize-icon');
+    if(reduced.matches||!value||!(stars.length||source)){P.fillNest(basket,value);if(score)shown.textContent=start+value;return 0;}
+    P.fillNest(basket,0);if(score)shown.textContent=start;
     const flight=scoreFlight, steps=stars.length||Math.min(value,20), gap=Math.max(110,Math.min(220,2000/steps)), lead=650;
     for(let k=1;k<=steps;k++) {
       const origin=stars[k-1], delay=lead+(k-1)*gap;
@@ -773,7 +966,11 @@
         const star=document.createElement('span');star.className='fly-star';star.innerHTML=starArt;host.append(star);
         window.WonderwoodArt.trail(star,host,620,12);
         const path=star.animate([{transform:`translate(${x0}px,${y0}px) scale(1)`},{transform:`translate(${(x0+x1)/2}px,${Math.min(y0,y1)-90}px) scale(1.2) rotate(140deg)`,offset:.5},{transform:`translate(${x1}px,${y1}px) scale(.5) rotate(300deg)`}],{duration:660,easing:'cubic-bezier(.4,0,.6,1)'});
-        path.onfinish=()=>{star.remove();if(flight!==scoreFlight||!basket.isConnected)return;P.nestStar(basket,k-1);count.textContent=Math.round(value*k/steps);count.animate([{transform:'translateX(-50%) scale(1.3)'},{transform:'translateX(-50%) scale(1)'}],{duration:240,easing:'ease-out'});playSound('coin',k);};
+        path.onfinish=()=>{
+          star.remove();if(flight!==scoreFlight||!basket.isConnected)return;
+          P.nestStar(basket,k-1);count.textContent=Math.round(value*k/steps);count.animate([{transform:'translateX(-50%) scale(1.3)'},{transform:'translateX(-50%) scale(1)'}],{duration:240,easing:'ease-out'});playSound('coin',k);
+          if(score){shown.textContent=start+Math.round(value*k/steps);$('score').animate([{transform:'scale(1.2)'},{transform:'scale(1)'}],{duration:220,easing:'ease-out'});}
+        };
       },delay);
     }
     const done=lead+(steps-1)*gap+660;
@@ -784,34 +981,16 @@
     },done+80);
     return done+700;
   }
-  // The kept prize's stars fly one by one into the scoreboard (in practice, into the practice basket), which counts up as each lands.
-  function flyToScore(value, board=$('score'), start=session.total()-value) {
-    const shown=board.querySelector('span'), area=$('reveal-area');
-    const stars=[...area.querySelectorAll('.points-stars .count-star,.ring-star')], source=area.querySelector('.tag-coin,.coin-big,.prize-icon');
-    if(reduced.matches||!value||!(stars.length||source)){shown.textContent=start+value;return;}
-    const flight=scoreFlight, steps=stars.length||Math.min(value,20), gap=Math.max(80,Math.min(190,1900/steps));
-    const card=$('game-card').getBoundingClientRect(), b=board.querySelector('i').getBoundingClientRect(), x1=b.left+b.width/2-card.left, y1=b.top+b.height/2-card.top;
-    shown.textContent=start;
-    for(let k=1;k<=steps;k++) {
-      const origin=stars[k-1], a=(origin||source).getBoundingClientRect(), x0=a.left+a.width/2-card.left, y0=a.top+a.height/2-card.top, delay=450+(k-1)*gap;
-      const star=document.createElement('span');star.className='fly-star';star.innerHTML=starArt;$('game-card').append(star);
-      setTimeout(()=>{if(flight===scoreFlight&&star.isConnected)window.WonderwoodArt.trail(star,$('game-card'),640,14);},delay);
-      if(origin)setTimeout(()=>{if(flight===scoreFlight)origin.classList.add('taken');},delay);
-      const path=star.animate([{transform:`translate(${x0}px,${y0}px) scale(1)`},{transform:`translate(${x0+(x1-x0)*.35}px,${Math.min(y0,y1)-60}px) scale(1.3)`,offset:.45},{transform:`translate(${x1}px,${y1}px) scale(.55)`,opacity:.7}],{duration:700,delay,easing:'cubic-bezier(.45,0,.55,1)',fill:'backwards'});
-      path.onfinish=()=>{star.remove();if(flight!==scoreFlight)return;shown.textContent=start+Math.round(value*k/steps);board.animate([{transform:'scale(1.2)'},{transform:'scale(1)'}],{duration:220,easing:'ease-out'});playSound('coin',k);if(k===steps)window.WonderwoodArt.burstAt($('game-card'),x1,y1,16,8);};
-    }
-    return 450+(steps-1)*gap+700;
-  }
-  // After a pass, the next egg opens by itself once it has rolled in.
-  function openAfterArrival() {const token=screen;setTimeout(()=>{if(token===screen&&session.revealed===false)openObject();},arrival);}
+  // After a pass, the next egg opens by itself once it has come in (and Pip has finished what he is saying about it).
+  function openAfterArrival() {const token=screen;afterVoice(arrival,()=>token===screen&&session.revealed===false,openObject);}
   function choose(action) {
     if(busy)return;
     // A pass is recorded the moment it's tapped (so the reaction time is the child's), then the goodbye plays.
-    if(action==='pass'){if(session.choose('pass'))passAway({next:openAfterArrival});return;}
+    if(action==='pass'){if(session.choose('pass')){narrate(lineFor());passAway({next:openAfterArrival});}return;}
     if(!session.choose(action))return;
     render(true);
-    const party=celebrateKeep(), ms=Math.max(party,flyToScore(session.collected.at(-1).value)||0);holdFor(ms);
-    if(session.config.journey&&['roundEnd','complete'].includes(session.phase))cutToJourney(reduced.matches?300:ms+600);
+    const party=celebrateKeep(), ms=Math.max(party,fillBasket(session.collected.at(-1).value,$('side-basket').querySelector('.easter-basket'),{score:true}));holdFor(ms);
+    roundOver(reduced.matches?300:ms+600);
   }
   // Pass: "you don't get its points, but you get to see the next egg". The stars drop back down into their open shell (they
   // never go up: up is where kept stars go, to the scoreboard), the number fades, the arrow in the row hops on to the next egg,
@@ -853,7 +1032,7 @@
   }
   function reset(config) {
     const nextSession=new E.Session(config);
-    generation++;busy=false;counting=null;journeyShown=-1;session=nextSession;$('score').classList.remove('score-enter');$('game-card').querySelectorAll('.park-drift').forEach(e=>e.remove());
+    generation++;busy=false;counting=null;journeyShown=-1;basketKey=null;session=nextSession;window.WonderwoodPace.set(config.speed);showBackground();$('score').classList.remove('score-enter');$('game-card').querySelectorAll('.park-drift').forEach(e=>e.remove());
     // A fresh session starts Pip's line from the top, even when it is the same line as before (e.g. reset on the hello screen).
     if(voiceKey)voices[voiceKey].pause();
     clearTimeout(voiceTimer);voiceLine=null;voiceKey=null;voiceQueue=[];
@@ -868,20 +1047,26 @@
     let text, type;
     if(kind==='json') {text=JSON.stringify(session.export(),null,2);type='application/json';}
     else {
-      const columns=['sessionId','seed','condition','style','reward','buttons','tracker','horizon','rounds','priorCount','park','world','p','roundInPark','round','position','value','action','forced','reactionMs','timestamp','elapsedMs'];
+      const columns=['sessionId','seed','condition','style','reward','buttons','tracker','background','speed','horizon','rounds','priorCount','park','world','p','roundInPark','round','position','value','action','forced','reactionMs','timestamp','elapsedMs'];
       const safe = v => '"'+String(v??'').replace(/^[=+@\-\t\r]/,"'$&").replace(/"/g,'""')+'"';
       const rows=session.events.filter(x=>x.event==='decision').map(x=>({...session.config,...x,p:session.config.parks[x.park-1]?.p,sessionId:session.id}));
       text=[columns.join(','),...rows.map(x=>columns.map(k=>safe(x[k])).join(','))].join('\r\n');type='text/csv';
     }
     const url=URL.createObjectURL(new Blob([text],{type})), a=document.createElement('a');a.href=url;a.download=session.id+'.'+kind;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
-  const onboarding=window.WonderwoodOnboarding({getSession:()=>session,action,choice,nextButton,pointAt,render,setCopy,prizeMarkup,showPrize,pointsMarkup,popOut,objectMarkup,openObject,playSound,burst,voiceTime,voiceSettled,autoNext,passAway,openAfterArrival,celebrateKeep,fillBasket});
+  const onboarding=window.WonderwoodOnboarding({getSession:()=>session,action,choice,nextButton,pointAt,render,setCopy,prizeMarkup,showPrize,pointsMarkup,popOut,objectMarkup,openObject,playSound,burst,voiceTime,voiceSettled,autoNext,passAway,openAfterArrival,celebrateKeep,fillBasket,arriveNext:()=>{rollIn=true;},say,lockUntilQuiet:()=>{gateOpen=false;gate();}});
   document.querySelectorAll('.wc-slider').forEach(slider=>slider.addEventListener('input',()=>{$(slider.dataset.for).value=slider.value;}));
   $('settings-form').addEventListener('input',updateCharts);$('settings-form').addEventListener('change',updateCharts);
   function settingsStatus() {
     const pending=Object.entries(readConfig()).some(([key,value])=>value!==session.config[key]);
     $('settings-status').textContent=pending?'Look & feel updates instantly. Other edits apply with Reset game or Apply & start fresh.':'All settings are current. Look & feel updates instantly.';
   }
+  // The parks' background, scenery or one plain colour (green in Sunny Meadow, pink in Blossom Grove): only the look changes.
+  function showBackground() {document.body.dataset.background=session.config.background;}
+  document.querySelectorAll('[name=background]').forEach(input=>input.addEventListener('change',()=>{
+    const previous=session.config.background;session.config.background=document.querySelector('[name=background]:checked').value;
+    showBackground();session.log('background_changed',{previous});settingsStatus();
+  }));
   document.querySelectorAll('[name=style], [name=reward], [name=buttons], [name=tracker]').forEach(input=>{
     input.addEventListener('change',()=>{
       const resumeOpening=busy;
@@ -896,10 +1081,14 @@
       session.log('presentation_changed',{previous});
       render();
       if(resumeOpening)openObject();
+      if(['roundEnd','complete'].includes(session.phase))roundOver(300);
       settingsStatus();
     });
   });
   $('settings-form').addEventListener('input',settingsStatus);
+  // Speed applies at once (it is a look to try out) and is logged once the slider is let go.
+  $('speed').addEventListener('input',()=>{const v=Number($('speed').value);$('speed-out').value=v+'%';session.config.speed=v;window.WonderwoodPace.set(v);});
+  $('speed').addEventListener('change',()=>session.log('speed_changed',{speed:session.config.speed}));
   $('settings-form').addEventListener('invalid',event=>{
     for(let parent=event.target.parentElement;parent;parent=parent.parentElement)if(parent.tagName==='DETAILS')parent.open=true;
     showStudio(true);
@@ -919,7 +1108,7 @@
     try {
       reset(readConfig());
       $('settings-status').textContent='Game reset using the settings shown in the studio.';
-      $('primary-action').focus({preventScroll:true});
+      $('actions').querySelector('button:not(:disabled)')?.focus({preventScroll:true});
     } catch(e) {
       $('settings-error').textContent=e.message;
       showStudio(true);

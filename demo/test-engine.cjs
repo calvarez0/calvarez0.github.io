@@ -25,6 +25,18 @@ test('the binomial parameters and world p values can be changed',()=>{
   close(c.worlds.neutral.mean,2.4);assert.equal(c.maxValue,4);
   for(const bad of [{pGood:1.2},{pBad:-.1},{pNeutral:'x'},{binomN:0},{binomN:31},{binomMin:-1},{park1:'great'},{park2:''},{rounds1:0},{rounds2:31},{rounds1:1.5}]) assert.throws(()=>validate({...base,...bad}));
 });
+test('the studio can jump to the end: the last round with its first egg open, one Keep finishes the game',()=>{
+  const s=new Session({...base,rounds1:2,rounds2:2});
+  assert.equal(s.jumpTo('end'),true);assert.equal(s.phase,'game');assert.equal(s.round,3);assert.equal(s.park(),1);assert.equal(s.revealed,true);
+  assert.deepEqual(s.collected.map(x=>[x.round,x.park,x.value,x.jumped]),[0,1,2].map(r=>[r+1,r<2?1:2,s.sequences[r][0],true]));
+  const before=s.total();assert.equal(s.choose('keep'),true);assert.equal(s.phase,'complete');assert.equal(s.total(),before+s.sequences[3][0]);
+  assert.equal(s.events.filter(e=>e.event==='decision').length,1);
+});
+test('the parks’ background is scenery unless set to one plain colour, and every event records it',()=>{
+  assert.equal(validate(base).background,'scenery');assert.equal(validate({...base,background:'plain'}).background,'plain');
+  assert.throws(()=>validate({...base,background:'stripes'}));
+  const s=new Session({...base,background:'plain'});assert.ok(s.events.every(e=>e.background==='plain'));
+});
 test('a session plays park 1 then park 2, each drawn from its own world (all nine conditions)',()=>{
   for(const park1 of WORLDS)for(const park2 of WORLDS){
     const s=new Session({...base,park1,park2,rounds1:5,rounds2:5});
@@ -146,7 +158,9 @@ test('onboarding shows all ten values before practice and does not consume game 
   // The practice eggs come right after the point comparisons, before Keep/Pass.
   assert.equal(s.phase,'prior');assert.equal(s.priorIndex,0);while(s.phase==='prior'){assert.equal(s.reveal(),true);s.nextPrior();}assert.equal(s.priorIndex,s.prior.length);
   assert.equal(s.phase,'tutorial');assert.equal(s.tutorialStep,'demo');assert.equal(s.tutorialAdvance('keep'),false);assert.equal(s.reveal(),false);
-  // The pretend round's three eggs are the session's practice draws.
+  // After the demo, Pip shows the basket and the round's eggs; then the pretend round's three eggs are the session's practice draws.
+  s.tutorialAdvance();assert.equal(s.tutorialStep,'basket');assert.equal(s.reveal(),false);
+  s.tutorialAdvance();assert.equal(s.tutorialStep,'eggs');assert.equal(s.tutorialAdvance('keep'),false);
   s.tutorialAdvance();assert.equal(s.tutorialStep,'open');assert.equal(s.value(),practiceValues[0]);s.reveal();
   assert.equal(s.tutorialStep,'pass');assert.equal(s.reveal(),false);s.tutorialAdvance('pass');
   s.tutorialAdvance();assert.equal(s.value(),practiceValues[1]);s.reveal();assert.equal(s.tutorialStep,'keep');s.tutorialAdvance('keep');
@@ -178,6 +192,8 @@ test('Pip’s carrot journey adds a one-screen tale after the hello, then contin
 });
 test('the studio can jump a fresh session straight to any screen',()=>{
   const s=new Session({...base,onboarding:true});
+  assert.equal(s.jumpTo('basket'),true);assert.equal(s.tutorialStep,'basket');assert.equal(s.revealed,false);
+  assert.equal(s.jumpTo('eggs'),true);assert.equal(s.tutorialStep,'eggs');
   assert.equal(s.jumpTo('pass'),true);assert.equal(s.phase,'tutorial');assert.equal(s.tutorialStep,'pass');assert.equal(s.revealed,true);
   assert.equal(s.tutorialAdvance('pass'),true);assert.equal(s.tutorialStep,'gone');
   assert.equal(s.jumpTo('prior'),true);assert.equal(s.phase,'prior');assert.equal(s.priorIndex,0);
@@ -186,5 +202,5 @@ test('the studio can jump a fresh session straight to any screen',()=>{
   assert.equal(s.jumpTo('travel'),true);assert.equal(s.phase,'travel');assert.equal(s.round,1);
   assert.equal(s.jumpTo('park2'),true);assert.equal(s.phase,'game');assert.equal(s.round,2);assert.equal(s.park(),1);
   assert.equal(s.jumpTo('nowhere'),false);assert.equal(s.jumpTo('recall'),false);assert.equal(s.jumpTo('instructions'),false);
-  assert.equal(s.events.filter(e=>e.event==='studio_jump').length,6);
+  assert.equal(s.events.filter(e=>e.event==='studio_jump').length,8);
 });

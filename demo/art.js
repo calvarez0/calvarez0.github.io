@@ -54,14 +54,14 @@ window.WonderwoodArt = (() => {
 
   const chest=`<svg class="object-art" viewBox="0 0 260 280" aria-hidden="true"><ellipse cx="130" cy="251" rx="96" ry="12" fill="#5f8a5c" opacity=".2"/><ellipse class="chest-glow" cx="130" cy="125" rx="120" ry="90" fill="url(#ww-chest-glow)"/><path style="fill:var(--chest-wood,url(#ww-wood));stroke:var(--chest-edge,#7c5337);stroke-dasharray:var(--egg-stitch,none)" d="M33 142h194v86q0 13-15 13H48q-15 0-15-13Z" stroke-width="4"/><path d="M35 178h190M35 211h190" stroke="#8a5a3a" stroke-width="3" opacity=".6"/><path d="M47 143h22v97H47zm144 0h22v97h-22z" fill="url(#ww-gold)" stroke="#c39033" stroke-width="2"/><path d="M33 141h194v17H33" fill="url(#ww-gold)"/><path d="M40 150h180" stroke="#fff6d0" stroke-width="3" opacity=".7"/><g class="chest-lid"><path style="fill:var(--chest-lid,url(#ww-wood-lid));stroke:var(--chest-edge,#7c5337);stroke-dasharray:var(--egg-stitch,none)" d="M33 141v-23q0-56 55-56h84q55 0 55 56v23Z" stroke-width="4"/><path d="M47 141V112q0-25 22-40v69zm144 0V72q22 15 22 40v29z" fill="url(#ww-gold)" stroke="#c39033" stroke-width="2"/><path d="M33 131h194v16H33" fill="url(#ww-gold)" stroke="#c09145" stroke-width="2"/><path d="M58 88q16-16 38-16h70" fill="none" stroke="#ffe9c4" stroke-width="5" opacity=".55" stroke-linecap="round"/><circle cx="130" cy="96" r="13" fill="url(#ww-gem)" stroke="#7a4fa8" stroke-width="2.5"/><circle cx="126" cy="91" r="3.5" fill="#fff" opacity=".85"/></g><rect x="110" y="131" width="40" height="50" rx="11" fill="url(#ww-gold)" stroke="#bb8a3e" stroke-width="3"/><path d="M130 165q-12-8-9-15q3-6 9-1q6-5 9 1q3 7-9 15Z" fill="#8a5a3a"/><g fill="#8e6a34"><circle cx="58" cy="168" r="3"/><circle cx="202" cy="168" r="3"/><circle cx="58" cy="225" r="3"/><circle cx="202" cy="225" r="3"/></g></svg>`;
 
-  // Looping demonstrations inside a tiny game screen with its own scoreboard.
-  // story: one egg opens, its stars jump out, and they fly into the score. choice: pass the first (2), keep the second (7);
-  // its stars fly into the score and the last two eggs stay closed.
+  // Looping demonstrations inside a tiny game screen. story: one egg opens, its stars jump out, and they fly into a scoreboard.
+  // choice: pass the first (2), keep the second (7); its stars drop into the round's basket on the right (as in the game) and
+  // the last two eggs stay closed.
   const VALUES={story:[4],choice:[2,7]};
   function demo(kind, style, buttons='symbols') {
     const icon=window.WonderwoodSequence.icon, story=kind==='story';
-    const slot=i=>`<span class="demo-slot" style="left:${story?38:8+23*i}%"><span class="demo-closed">${icon(style,false)}</span><span class="demo-open">${icon(style,true)}</span><span class="demo-mark"></span><span class="demo-label"></span></span>`;
-    return `<div class="demo demo-${kind}" data-kind="${kind}" aria-hidden="true"><span class="demo-board"><i>${window.WonderwoodRewards.star}</i><b>0</b></span>${(story?[0]:[0,1,2,3]).map(slot).join('')}${story?'':'<span class="demo-ring"></span>'}${story?'':`<span class="demo-btn demo-keep-btn">${choiceFace('keep',buttons,style)||'✓ Keep'}</span><span class="demo-btn demo-pass-btn">${choiceFace('pass',buttons,style)||'Pass →'}</span>`}<span class="demo-tap"></span><span class="demo-hand">${hand}</span></div>`;
+    const slot=i=>`<span class="demo-slot" style="left:${story?38:3+19.5*i}%"><span class="demo-closed">${icon(style,false)}</span><span class="demo-open">${icon(style,true)}</span><span class="demo-mark"></span><span class="demo-label"></span></span>`;
+    return `<div class="demo demo-${kind}" data-kind="${kind}" aria-hidden="true">${story?`<span class="demo-board"><i>${window.WonderwoodRewards.star}</i><b>0</b></span>`:`<span class="demo-basket">${window.WonderwoodParks.easterBasket()}</span>`}${(story?[0]:[0,1,2,3]).map(slot).join('')}${story?'':'<span class="demo-ring"></span>'}${story?'':`<span class="demo-btn demo-keep-btn">${choiceFace('keep',buttons,style)||'✓ Keep'}</span><span class="demo-btn demo-pass-btn">${choiceFace('pass',buttons,style)||'Pass →'}</span>`}<span class="demo-tap"></span><span class="demo-hand">${hand}</span></div>`;
   }
   // onDone runs once, when the explanation has played through for the first time (immediately with reduced motion).
   // sfx plays sound effects during that first play-through only, so the loop doesn't keep chiming.
@@ -71,30 +71,31 @@ window.WonderwoodArt = (() => {
     let done=onDone;const played=()=>{const f=done;done=null;if(f)f();};
     const story=root.dataset.kind==='story', kept=story?0:1, values=VALUES[root.dataset.kind];
     // Positions in % of the demo panel (see the demo CSS).
-    const spot={slot:i=>story?[50,59]:[15.5+23*i,47],keep:[35,87],pass:[65,87],board:[87,11],off:[96,118]};
+    const spot={slot:i=>story?[50,59]:[10.5+19.5*i,47],keep:[35,87],pass:[65,87],board:story?[87,11]:[89,43],off:[96,118]};
     // Where the stars from an egg settle: rows of four just above it, bottom row first (all in % of the panel).
     const pile=story?{base:24,dx:10,dy:15}:{base:23,dx:7.4,dy:11.5};
     const starSpot=(i,n,total)=>{const row=Math.floor(n/4), inRow=Math.min(4,total-row*4);return [spot.slot(i)[0]+(n%4-(inRow-1)/2)*pile.dx, pile.base-row*pile.dy];};
     const q=sel=>root.querySelector(sel), slots=[...root.querySelectorAll('.demo-slot')];
-    const score=q('.demo-board b'), board=q('.demo-board'), hand=q('.demo-hand'), ring=q('.demo-ring');
+    // Kept stars go into the scoreboard (story) or the basket (choice), which counts them.
+    const basket=q('.easter-basket'), score=story?q('.demo-board b'):basket.querySelector('.eb-count'), board=story?q('.demo-board'):basket.querySelector('.eb-art'), hand=q('.demo-hand'), ring=q('.demo-ring');
     let stars=[];
     // Every pause rejects once the demo leaves the page, which ends the loop.
     const wait=ms=>new Promise((ok,stop)=>setTimeout(()=>root.isConnected?ok():stop(),ms));
     const mark=(i,state,label='')=>{slots[i].className='demo-slot '+state;slots[i].querySelector('.demo-label').textContent=label;};
     // The panel doesn't clip its stars, so the hand fades out when it leaves instead of sliding out of view.
     const place=(el,[x,y])=>{el.style.left=x+'%';el.style.top=y+'%';if(el===hand)hand.style.opacity=y>100?0:1;};
-    const ringAt=i=>{if(ring)ring.style.left=(6+23*i)+'%';};
+    const ringAt=i=>{if(ring)ring.style.left=(1+19.5*i)+'%';};
     function setup() {
       root.getAnimations({subtree:true}).forEach(a=>a.cancel());
       // Cancelled animations don't remove their elements, so every leftover star, sparkle and glow goes here.
       root.querySelectorAll('.demo-fly,.demo-star,.sparkle,.egg-puff').forEach(e=>e.remove());stars=[];
-      root.classList.remove('kept','choosing');root.querySelectorAll('.demo-btn').forEach(b=>b.classList.remove('hover','glow','pressed'));score.textContent='0';
+      root.classList.remove('kept','choosing');root.querySelectorAll('.demo-btn').forEach(b=>b.classList.remove('hover','glow','pressed'));score.textContent='0';if(basket)window.WonderwoodParks.fillNest(basket,0);
       slots.forEach((_,i)=>mark(i,''));
       hand.classList.add('no-move');ringAt(0);place(hand,spot.off);
       void hand.offsetWidth;hand.classList.remove('no-move');
     }
     function finish() {
-      score.textContent=values[kept];
+      score.textContent=values[kept];if(basket)window.WonderwoodParks.fillNest(basket,values[kept]);
       if(story){mark(0,'is-open');place(hand,spot.slot(0));return;}
       mark(0,'is-gone','Passed');mark(kept,'is-kept','Yours!');mark(2,'is-locked');mark(3,'is-locked');
       ringAt(kept);root.classList.add('kept');place(hand,spot.keep);
@@ -133,12 +134,12 @@ window.WonderwoodArt = (() => {
         if(done)sfx('tick',n+1);await wait(story?210:130);
       }
     }
-    // Passing: the stars fade away with the prize.
+    // Passing: the stars drift away to the left, fading (away from the basket, never into it).
     async function lose() {
-      stars.forEach(star=>star.animate([{opacity:1},{opacity:0,transform:'translate(-50%,-90%) scale(.6)',filter:'grayscale(1)'}],{duration:700,easing:'ease-in',fill:'forwards'}));
+      stars.forEach(star=>star.animate([{opacity:1},{opacity:0,transform:'translate(-220%,-60%) scale(.6)',filter:'grayscale(1)'}],{duration:700,easing:'ease-in',fill:'forwards'}));
       await wait(700);stars.forEach(star=>star.remove());stars=[];
     }
-    // Keeping: each star flies from its place into the score, which counts up as they land.
+    // Keeping: each star flies from its place into the score (or drops into the basket), which counts up as they land.
     async function collect() {
       const flying=stars;stars=[];
       for(const [k,star] of flying.entries()) {
@@ -146,7 +147,8 @@ window.WonderwoodArt = (() => {
         const x0=parseFloat(star.style.left), y0=parseFloat(star.style.top), [x1,y1]=spot.board, n=k+1;
         if(window.matchMedia('(prefers-reduced-motion: no-preference)').matches)trail(star,root,560,root.clientWidth*.03);
         const flight=star.animate([{left:x0+'%',top:y0+'%',transform:'translate(-50%,-50%) scale(1)'},{left:(x0+x1)/2+'%',top:Math.min(y0,y1)-6+'%',transform:'translate(-50%,-50%) scale(1.3)',offset:.5},{left:x1+'%',top:y1+'%',transform:'translate(-50%,-50%) scale(.55)',opacity:.4}],{duration:620,easing:'ease-in',fill:'forwards'});
-        flight.onfinish=()=>{star.remove();if(!root.isConnected)return;score.textContent=n;if(done)sfx('coin',n);board.animate([{transform:'scale(1.22)'},{transform:'scale(1)'}],{duration:260,easing:'ease-out'});};
+        flight.onfinish=()=>{star.remove();if(!root.isConnected)return;score.textContent=n;if(done)sfx('coin',n);
+          if(basket)window.WonderwoodParks.nestStar(basket,n-1);else board.animate([{transform:'scale(1.22)'},{transform:'scale(1)'}],{duration:260,easing:'ease-out'});};
         await wait(story?260:180);
       }
       await wait(700);
@@ -187,10 +189,10 @@ window.WonderwoodArt = (() => {
       await at(11.15);ringAt(1);move(spot.slot(1));
       await at(11.9);await press(spot.slot(1));slots[1].classList.add('cracking');
       await at(12.25);burstOut(1);
-      // "But if you keep it": tap Keep. "…those are your points": its stars fly into the score.
+      // "But if you keep it": tap Keep. "…those are your points": its stars drop into the basket, which hops.
       await at(13.15);move(spot.keep);
       await at(13.85);await press(spot.keep,keepBtn);mark(1,'is-kept','Yours!');root.classList.add('kept');say('keep');
-      await at(14.4);collect();
+      await at(14.4);collect().then(()=>{if(basket&&root.isConnected)basket.animate([{transform:'none'},{transform:'translateY(-12%) rotate(-5deg)',offset:.4},{transform:'none'}],{duration:500,easing:'ease-out'});});
       // "…and you can't open any more eggs that round": the hand tries the next egg; the last two lock.
       await at(16);move(spot.slot(2));
       await at(16.8);for(const i of [2,3]){mark(i,'is-locked');slots[i].animate([{rotate:'0deg'},{rotate:'-9deg'},{rotate:'9deg'},{rotate:'0deg'}],{duration:380});await wait(260);}
@@ -244,8 +246,8 @@ window.WonderwoodArt = (() => {
   const DEFS='<defs><linearGradient id="jr-carrot" x1="0" x2="1"><stop stop-color="#ffbe6a"/><stop offset=".55" stop-color="#ff9433"/><stop offset="1" stop-color="#ec6f1d"/></linearGradient><radialGradient id="jr-glow"><stop stop-color="#fff6c4"/><stop offset="1" stop-color="#fff6c4" stop-opacity="0"/></radialGradient></defs>';
   // intro: the two story screens, with a big Pip, a thought bubble, a tummy rumble and a small scoreboard of the scene's own
   // (a fixed path of 10 stones). The game's path is a long one instead (see trail below): exactly one stone per point.
-  function journey(steps, {intro=false}={}) {
-    if(!intro)return trail(steps);
+  function journey(steps, {intro=false,...next}={}) {
+    if(!intro)return trail(steps,next);
     const [w,h]=[210,262];
     const nested=pip.replace('<svg class="pip" viewBox="0 0 120 150"',`<svg class="pip" x="${-w/2}" y="${-h*.935}" width="${w}" height="${h}" viewBox="0 0 120 150"`);
     const extras=`<span class="jr-board"><i>${window.WonderwoodRewards.star}</i><b>0</b></span>
@@ -269,10 +271,14 @@ window.WonderwoodArt = (() => {
   // The game's path: one stepping stone for every point a session could possibly collect (up to 400; past that, each stone
   // stands for a few), winding through the park to the Giant Carrot at the very end. Only part of it fits on screen, so the
   // view follows Pip like a camera. A carrot sign at the right edge shows the carrot is still further on.
+  // Once the second park has been reached, the path goes through its gate right after the points kept in the first park
+  // (split): the land up to the gate has the first park's colours and the land beyond it the second's (looks). gate is the
+  // gate's drawing (parks.js); pending hides the gate and the second park's land until Pip gets there (.next-park shows them).
   const STONE_GAP=58, TRAIL_X0=150;
   const trailY=i=>292+30*Math.sin(i*.5)+12*Math.sin(i*1.3+1);
-  function trail(steps) {
-    const per=Math.max(1,Math.ceil(steps/400)), n=Math.ceil(steps/per), endX=TRAIL_X0+n*STONE_GAP, W=endX+260;
+  function trail(steps, {split=null, looks=[], gate='', pending=false}={}) {
+    // The land runs on well past the carrot, so at the very end the view can settle with the carrot fully in sight.
+    const per=Math.max(1,Math.ceil(steps/400)), n=Math.ceil(steps/per), endX=TRAIL_X0+n*STONE_GAP, W=endX+420;
     const pts=Array.from({length:n+1},(_,i)=>[TRAIL_X0+i*STONE_GAP,trailY(i)]);
     // A smooth road through every stone (Catmull-Rom curves).
     const road=pts.map(([x,y],i)=>{
@@ -284,16 +290,20 @@ window.WonderwoodArt = (() => {
     const every=(gap,f)=>Array.from({length:Math.ceil(W/gap)},(_,k)=>f(k*gap+gap*.4,k)).join('');
     const nested=pip.replace('<svg class="pip" viewBox="0 0 120 150"',`<svg class="pip" x="-68" y="-159" width="136" height="170" viewBox="0 0 120 150"`);
     const v=(name,fallback)=>`style="fill:var(--jr-${name},${fallback})"`;
+    const land=`<path d="${hill(232,18,700,0)}" ${v('hill-a','#d3ecb9')}/>
+      ${every(430,(x,k)=>k%2?`<g ${v('bush','#9fd08a')}><ellipse cx="${x}" cy="${214+(k%3)*6}" rx="40" ry="26"/><ellipse cx="${x-28}" cy="${224+(k%3)*6}" rx="25" ry="17"/></g>`:'')}
+      <path d="${hill(316,14,560,2)}" ${v('hill-b','#bfe3a2')}/>`;
+    // The second park's gate stands on the path halfway between the last stone of the first park and the next one.
+    const at=split==null?null:Math.min(n,split/per+.5), gx=at==null?0:TRAIL_X0+at*STONE_GAP, gy=at==null?0:trailY(Math.floor(at))+(trailY(Math.ceil(at))-trailY(Math.floor(at)))*.5;
     return `<div class="journey trail" data-steps="${steps}" data-per="${per}" data-width="${W}"><svg class="journey-art" viewBox="0 0 1000 400" aria-hidden="true">
       ${DEFS}<g class="journey-world">
       ${every(520,(x,k)=>`<g fill="#fff" opacity=".9"><ellipse cx="${x}" cy="${62+(k%3)*12}" rx="54" ry="19"/><ellipse cx="${x+38}" cy="${50+(k%3)*12}" rx="32" ry="21"/></g>`)}
-      <path d="${hill(232,18,700,0)}" ${v('hill-a','#d3ecb9')}/>
-      ${every(430,(x,k)=>k%2?`<g ${v('bush','#9fd08a')}><ellipse cx="${x}" cy="${214+(k%3)*6}" rx="40" ry="26"/><ellipse cx="${x-28}" cy="${224+(k%3)*6}" rx="25" ry="17"/></g>`:'')}
-      <path d="${hill(316,14,560,2)}" ${v('hill-b','#bfe3a2')}/>
+      ${at==null?land:`<g class="look-${looks[0]}">${land}</g><clipPath id="jr-beyond"><rect x="${gx.toFixed(1)}" y="0" width="${W}" height="400"/></clipPath><g class="journey-beyond look-${looks[1]} ${pending?'pending':''}" clip-path="url(#jr-beyond)">${land}</g>`}
       ${every(97,(x,k)=>`<circle cx="${x}" cy="${352+((k*37)%34)}" r="${4+k%3}" fill="${['#f7a9c4','#fff','#c8a8f0','#fff3a8'][k%4]}"/>`)}
       <path d="${road}" fill="none" stroke="#e6cb93" stroke-width="46" stroke-linecap="round"/>
       <path class="journey-road" d="${road}" fill="none" stroke="#f8e8c2" stroke-width="36" stroke-linecap="round"/>
       <g class="journey-stones">${pts.slice(1).map(([x,y],i)=>`<ellipse class="journey-stone ${(i+1)%5===0?'fifth':''}" cx="${x}" cy="${(y+2).toFixed(1)}" rx="15" ry="8.5"/>`).join('')}</g>
+      ${at==null?'':`<g transform="translate(${gx.toFixed(1)} ${(gy+6).toFixed(1)})"><g class="journey-gate ${pending?'pending':''}">${gate}</g></g>`}
       <g transform="translate(${endX+90} ${trailY(n)-20})"><g class="journey-carrot">${CARROT}</g></g>
       <g class="journey-pip"><g class="journey-hop">${nested}</g></g>
     </g></svg><span class="jr-ahead" hidden><svg viewBox="-80 -165 160 210" aria-hidden="true">${CARROT}</svg><b>→</b></span></div>`;
@@ -324,30 +334,43 @@ window.WonderwoodArt = (() => {
       const target=Math.max(0,Math.min(W-1000,x-330));
       cam=snap?target:cam+(target-cam)*.2;
       world.setAttribute('transform',`translate(${(-cam).toFixed(1)} 0)`);
-      if(ahead)ahead.hidden=W-260+90-cam<980;
+      if(ahead)ahead.hidden=W-330-cam<980;
+    }
+    // The camera glides to where it should be for Pip's current spot (used once he stops at the carrot).
+    function settle(dur=700) {
+      if(!world)return Promise.resolve();
+      const from=cam, to=Math.max(0,Math.min(W-1000,point(at).x-330)), t0=performance.now(), ms=window.WonderwoodPace.ms(dur);
+      return new Promise(done=>{(function frame(now){
+        if(!root.isConnected){done();return;}
+        const t=Math.min(1,(now-t0)/ms), e=t<.5?2*t*t:1-2*(1-t)*(1-t);
+        cam=from+(to-from)*e;world.setAttribute('transform',`translate(${(-cam).toFixed(1)} 0)`);if(ahead)ahead.hidden=W-330-cam<980;
+        if(t<1)requestAnimationFrame(frame);else done();
+      })(t0);});
     }
     let at=0, lit=0;
     function light(step){lit=step;stones.forEach((st,i)=>st.classList.toggle('lit',(i+1)*per<=step+1e-9));}
     function set(step){at=step;const p=point(step);who.setAttribute('transform',`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`);light(step);look(p.x);}
     // One hop to the next step: an arc along the road, a squash on landing, and the new stone lights up. The camera only moves
     // if Pip would otherwise hop off the right of the screen (stars flying to stones aim where the stones are at launch).
-    function hop(onLand=()=>{}) {
-      const from=at, to=at+1, a=point(from), b=point(to), t0=performance.now(), dur=430;
+    // to: hop somewhere else (a longer hop arcs higher); lit: false leaves the stones he passes unlit (they aren't points);
+    // follow: the camera keeps up with him all the way (for long leaps).
+    function hop({to=at+1,lit:lights=true,dur=430,follow=false}={}) {
+      const from=at, a=point(from), b=point(to), t0=performance.now(), ms=window.WonderwoodPace.ms(dur), high=46*Math.min(2.4,Math.max(1,Math.sqrt(Math.abs(to-from)/per)));
       return new Promise(done=>{(function frame(now){
         if(!root.isConnected){done();return;}
-        const t=Math.min(1,(now-t0)/dur), p=point(from+t), lift=Math.sin(Math.PI*t)*46;
+        const t=Math.min(1,(now-t0)/ms), p=point(from+(to-from)*t), lift=Math.sin(Math.PI*t)*high;
         who.setAttribute('transform',`translate(${p.x.toFixed(1)} ${(p.y-lift).toFixed(1)})`);
         body.setAttribute('transform',t<1?`rotate(${(b.x>=a.x?1:-1)*Math.sin(Math.PI*t)*8})`:'');
-        if(world&&p.x-cam>930)look(p.x,false);
+        if(world&&(follow||p.x-cam>930))look(p.x,false);
         if(t<1){requestAnimationFrame(frame);return;}
-        const ahead=lit;at=to;who.setAttribute('transform',`translate(${b.x.toFixed(1)} ${b.y.toFixed(1)})`);light(Math.max(to,ahead));body.animate([{transform:'scale(1.15,.82)'},{transform:'scale(.95,1.06)'},{transform:'none'}],{duration:260,easing:'ease-out'});
-        const [x,y]=px(to);burstAt(root,x,y,12,5);onLand(to);done();
+        const ahead=lit;at=to;who.setAttribute('transform',`translate(${b.x.toFixed(1)} ${b.y.toFixed(1)})`);if(lights)light(Math.max(to,ahead));body.animate([{transform:'scale(1.15,.82)'},{transform:'scale(.95,1.06)'},{transform:'none'}],{duration:260,easing:'ease-out'});
+        const [x,y]=px(to);burstAt(root,x,y,12,5);done();
       })(t0);});
     }
     // Where a step's stone is: on the page (viewport px) for things flying from outside, and inside the scene (px) for things in it.
     function screen(step){const p=point(step), m=(world||svg).getScreenCTM();return {x:p.x*m.a+p.y*m.c+m.e,y:p.x*m.b+p.y*m.d+m.f};}
     function px(step){const s=screen(step), r=root.getBoundingClientRect();return [s.x-r.left,s.y-r.top];}
-    return {set,hop,light,screen,px,get at(){return at;},steps,who,body,stones};
+    return {set,hop,settle,light,screen,px,get at(){return at;},steps,who,body,stones};
   }
 
   // The two story screens. Each follows Pip's recording (clock: seconds into the line while it plays, else time since start),

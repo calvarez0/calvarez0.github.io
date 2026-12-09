@@ -6,8 +6,9 @@
   const WORLD_NAMES = {good:'Good', neutral:'Neutral', bad:'Bad'};
   // How each park looks, in order. "Swap park looks" reverses them, to counterbalance look against order.
   const LOOKS = ['meadow','blossom'];
-  // The eggs opened on "What's inside the eggs?": spread evenly from the lowest value to the highest, in a mixed order.
-  const CATALOG_EGGS = [4,10,1,7];
+  // The eggs opened on "What's inside the eggs?": the lowest value, the middle and the highest, in that order (the other
+  // values' columns then fill in with stars).
+  const CATALOG_EGGS = [1,5,10];
   const defaults = {binomN:9, binomMin:1, pGood:.8, pNeutral:.5, pBad:.2, park1:'good', park2:'bad', rounds1:5, rounds2:5, parkSwap:false};
   function parseValues(text) {
     const parts = text.trim().split(/[,\s]+/);
@@ -62,11 +63,13 @@
     if (!['egg','chest'].includes(config.style) || !['items','points'].includes(config.reward)) throw Error('Choose a valid reveal and reward style.');
     if (config.buttons !== undefined && !['words','symbols','hands'].includes(config.buttons)) throw Error('Choose how the Keep and Pass buttons look.');
     if (config.tracker !== undefined && !['carton','row'].includes(config.tracker)) throw Error('Choose how the eggs left in a round are shown.');
+    if (config.background !== undefined && !['scenery','plain'].includes(config.background)) throw Error('Choose the parks’ background.');
+    if (config.speed !== undefined) integer(config.speed, 25, 200, 'Speed (%)');
     if (!config.seed.trim() || config.seed.length > 100) throw Error('Enter a seed of 1–100 characters.');
     const worlds = Object.fromEntries(WORLDS.map(w => { const p = config['p'+WORLD_NAMES[w]], d = binomial(config.binomN, p, config.binomMin); return [w, {p, mean: mean(d), distribution: d}]; }));
     const looks = config.parkSwap ? [...LOOKS].reverse() : LOOKS;
     const parks = [config.park1, config.park2].map((world, i) => ({park: i+1, world, p: worlds[world].p, rounds: config['rounds'+(i+1)], firstRound: i ? config.rounds1 : 0, look: looks[i], distribution: worlds[world].distribution}));
-    const result = {...config, buttons:config.buttons||'symbols', tracker:config.tracker||'carton', onboarding:config.onboarding!==false, journey:config.journey===true, parkSwap:config.parkSwap===true,
+    const result = {...config, buttons:config.buttons||'symbols', tracker:config.tracker||'row', background:config.background||'scenery', speed:config.speed??100, onboarding:config.onboarding!==false, journey:config.journey===true, parkSwap:config.parkSwap===true,
       rounds: config.rounds1 + config.rounds2, condition: `${config.park1}-${config.park2}`, worlds, parks, maxValue: config.binomMin + config.binomN};
     result.manualPrior = config.manualPriorText.trim() ? parseValues(config.manualPriorText) : null;
     if (result.manualPrior && result.manualPrior.length !== config.priorCount) throw Error('The exact practice-egg list must match the number of practice eggs.');
@@ -103,7 +106,7 @@
     roundInPark() { return this.round - this.config.parks[this.park()].firstRound; }
     log(type, details = {}) {
       const inPark = IN_PARK.includes(this.phase), park = inPark ? this.config.parks[this.park()] : null;
-      this.events.push({event: type, timestamp: new Date().toISOString(), elapsedMs: Date.now()-Date.parse(this.createdAt), round:inPark?this.round+1:null, park:park?park.park:null, world:park?park.world:null, roundInPark:inPark?this.roundInPark()+1:null, style:this.config.style, reward:this.config.reward, buttons:this.config.buttons, tracker:this.config.tracker, ...details});
+      this.events.push({event: type, timestamp: new Date().toISOString(), elapsedMs: Date.now()-Date.parse(this.createdAt), round:inPark?this.round+1:null, park:park?park.park:null, world:park?park.world:null, roundInPark:inPark?this.roundInPark()+1:null, style:this.config.style, reward:this.config.reward, buttons:this.config.buttons, tracker:this.config.tracker, background:this.config.background, speed:this.config.speed, ...details});
     }
     // With Pip's carrot journey on, a one-screen tale (why points matter to Pip) comes right after the hello.
     start() {
@@ -115,7 +118,7 @@
     }
     // Studio preview shortcut: put this (fresh) session straight onto one screen. Logged as studio_jump, so jumped sessions are easy to spot.
     jumpTo(target) {
-      const tutorial={compare:'compare',demo:'demo',open:'open',pass:'pass',keep:'keep',last:'lastOpen'};
+      const tutorial={compare:'compare',demo:'demo',basket:'basket',eggs:'eggs',open:'open',pass:'pass',keep:'keep',last:'lastOpen'};
       this.revealed=false;this.index=0;this.round=0;
       if(target in tutorial){this.phase='tutorial';this.tutorialStep=tutorial[target];this.priorIndex=this.prior.length;this.revealed=['pass','keep'].includes(this.tutorialStep);}
       else if(target==='prior'){if(!this.prior.length)return false;this.phase='prior';this.priorIndex=0;}
@@ -125,6 +128,13 @@
         if(!this.config.rounds2)return false;
         this.round=this.config.rounds1-1;this.phase='travel';
         if(target==='park2'){this.round++;this.phase='game';}
+      }
+      // The end: the game's last round with its first egg already open, so one Keep finishes the game (and plays Pip's
+      // finale). Each earlier round counts as having kept its first egg (marked jumped; no decisions are logged).
+      else if(target==='end'){
+        const c=this.config, last=c.rounds-1;
+        this.collected=Array.from({length:last},(_,r)=>{const park=c.parks[this.parkOf(r)];return {round:r+1,park:park.park,world:park.world,roundInPark:r-park.firstRound+1,position:1,value:this.sequences[r][0],forced:c.horizon===1,jumped:true};});
+        this.round=last;this.phase='game';this.revealed=true;this.visibleAt=typeof performance==='object'?performance.now():Date.now();
       }
       else if(['welcome','tale','story','catalog'].includes(target))this.phase=target;
       else return false;
@@ -151,11 +161,12 @@
       this.log('catalog_complete');
       this.phase='tutorial';this.tutorialStep='compare';this.revealed=false;this.log('tutorial_started',{practiceValues:[...this.practice],demoValues:[2,7],valueComparisons:[[1,10],[7,4]]});return true;
     }
-    // The pretend round's three eggs: passed, kept, and the very last one (kept automatically).
+    // The pretend round: after the Keep/Pass demo, Pip shows the basket the kept points go into and the round's eggs; then its
+    // three eggs: passed, kept, and the very last one (kept automatically).
     tutorialReveals() { return {open:['pass',this.practice[0]],nextOpen:['keep',this.practice[1]],lastOpen:['lastKept',this.practice[2]]}; }
     tutorialAdvance(action='next') {
       if(this.phase!=='tutorial')return false;
-      const transitions={compareCorrect:['next','compareClose'],compareCloseCorrect:['next','demo'],demo:['next','open'],pass:['pass','gone'],gone:['next','nextOpen'],keep:['keep','kept'],kept:['next','lastOpen']};
+      const transitions={compareCorrect:['next','compareClose'],compareCloseCorrect:['next','demo'],demo:['next','basket'],basket:['next','eggs'],eggs:['next','open'],pass:['pass','gone'],gone:['next','nextOpen'],keep:['keep','kept'],kept:['next','lastOpen']};
       // The practice ends on the last egg's kept prize; then the gate into the first park.
       if(this.tutorialStep==='lastKept'&&action==='next') {
         this.log('tutorial_complete');this.toGate();return true;

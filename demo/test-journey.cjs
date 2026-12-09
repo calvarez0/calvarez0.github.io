@@ -36,14 +36,19 @@ const tapEgg=page=>page.locator('#object:not(.locked):not(:disabled):not(.await-
     // Then straight into round 1 (no rules screen): the kept 7 points land in the score, then Pip hops 7 stones.
     await title('Egg 1 of 1');await tapEgg(page);
     await page.waitForFunction(()=>document.querySelector('#game-title').textContent==='Pip hops closer!',null,{timeout:20000});
-    await page.locator('#primary-action:not(.waiting)').waitFor({timeout:20000});assert.equal(await lit(),7);
+    await page.waitForFunction(()=>document.querySelectorAll('.journey-stone.lit').length===7,null,{timeout:20000});
+    // No button: Pip says there are more eggs in this park ("…fill up basket number two!"), and round 2 starts by itself.
+    await page.waitForFunction(()=>window.played.includes('There are more eggs in this park! Let\'s continue and fill up basket number two!.mp3'),null,{timeout:20000});
+    assert.equal(await page.locator('#actions button').count(),0);assert.equal(await lit(),7);
     // One stone per point the session could give (2 rounds × 10), and Pip stands on the 7th.
     assert.equal(await page.locator('.journey.trail .journey-stone').count(),20);
     await page.screenshot({path:path.join(__dirname,'preview-journey.png')});
-    // Round 2 (the last): the finale starts from stone 7 and ends on stone 14.
-    await next();await tapEgg(page);
+    // Round 2 (the last) starts with its card ("Round 2!"): the finale starts from stone 7 and ends on stone 14. Then Pip bounds
+    // the rest of the way to his carrot (those stones stay unlit) and says "We made it to my carrot!".
+    await title('Egg 1 of 1');await page.waitForFunction(()=>window.played.includes('Round 2.mp3'),null,{timeout:20000});await tapEgg(page);
     await page.waitForFunction(()=>document.querySelectorAll('.journey-stone.lit').length===14,null,{timeout:20000});
-    assert.equal(await page.locator('#game-title').textContent(),'What a lovely adventure!');assert.equal(await page.locator('#score span').textContent(),'14');
+    assert.equal(await page.locator('#game-title').textContent(),'Pip got his carrot!');assert.equal(await page.locator('#score span').textContent(),'14');
+    await page.waitForFunction(()=>window.played.includes('We made it to my carrot! Thank you for helping me!.mp3'),null,{timeout:20000});assert.equal(await lit(),14);
     const pending=page.waitForEvent('download');await page.locator('#studio-toggle').click();await page.locator('#export-json').click();
     const data=JSON.parse(await fs.readFile(await(await pending).path(),'utf8'));
     assert.equal(data.config.journey,true);assert.equal(data.events.filter(x=>x.event==='tale_view').length,1);
@@ -64,7 +69,20 @@ const tapEgg=page=>page.locator('#object:not(.locked):not(:disabled):not(.await-
     await page.locator('.practice-object.must-keep').waitFor({timeout:20000});
     const data2=await (async()=>{const d=page.waitForEvent('download');await page.locator('#export-json').click();return JSON.parse(await fs.readFile(await(await d).path(),'utf8'));})();
     assert.equal(data2.events.filter(x=>x.event==='studio_jump').at(-1).target,'last');
+    // "What's inside the eggs?": Pip names each egg as it opens, then the columns in between.
+    await page.evaluate(()=>window.played=[]);await jump('catalog');
+    await page.waitForFunction(()=>window.played.includes('And anything inbetween!.mp3'),null,{timeout:60000});
+    assert.deepEqual(await page.evaluate(()=>window.played),['Each egg has one reward.mp3','All eggs have at least one point..mp3','But they can also have five points..mp3','And even up to ten points..mp3','And anything inbetween!.mp3']);
+    assert.ok(await page.locator('.ri-stone.filled').count()>=3);
+    // The gate after the practice: "Great job! …Let's head to our first park!" The park's eggs pop up beside the gate, each sends
+    // up a star, and the gate opens as Pip says "Let's head to our first park!" (about 12 s in), not before.
+    await page.evaluate(()=>window.played=[]);await jump('gate');
+    await page.waitForFunction(()=>window.played[0]?.startsWith('Great job! Now you know how to play!'),null,{timeout:10000});
+    await page.waitForFunction(()=>document.querySelectorAll('.gs-egg.starred').length===4,null,{timeout:20000});
+    assert.equal(await page.locator('.park-gate.open').count(),0);assert.equal(await page.locator('.gs-egg.look-meadow').count(),4);
+    await page.waitForFunction(()=>document.body.dataset.mode==='park',null,{timeout:20000});
+    await page.waitForFunction(()=>document.body.dataset.phase==='game',null,{timeout:20000});
     assert.deepEqual(errors,[]);
-    console.log('PASS: Pip’s two story screens (hello + hungry, points help), moving on by themselves, with their recordings and animations, a hop per point after each round (lit stones match the score), the finale, logged journey scenes, treasure star rings, the studio’s jump-to-screen, and the practice lines (try passing, try keeping, the very last egg); no browser errors.');
+    console.log('PASS: Pip’s two story screens (hello + hungry, points help), moving on by themselves, with their recordings and animations, a hop per point after each round (lit stones match the score), the finale, logged journey scenes, treasure star rings, the studio’s jump-to-screen, and the practice lines (try passing, try keeping, the very last egg), Pip naming the catalog’s eggs, and the gate opening on his “Let’s head to our first park!”; no browser errors.');
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});
