@@ -1,1 +1,1 @@
-&copy; 2026 Alex Alvarez. All rights reserved.
+&copy; 2026 Alex Álvarez. All rights reserved.
